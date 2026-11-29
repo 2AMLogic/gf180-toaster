@@ -10,6 +10,9 @@ _None yet._
 
 ### 2026-11-28
 
+- **PR #31**: chore: read CI install and cache pins from the toolchain JSON
+- **Issue #32** (closed): Narrow two forward-looking edges in CI's toolchain-pin reader (follow-up to #30)
+- **Issue #30** (closed): Read CI install and cache pins from the toolchain JSON
 - **PR #28**: fix: wire npm test and check scripts to the Make verification targets
 - **Issue #27** (closed): Replace always-passing npm verification scripts with the existing Make targets
 
