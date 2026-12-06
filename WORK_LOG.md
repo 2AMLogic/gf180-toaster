@@ -8,6 +8,10 @@ _None yet._
 
 ## Entries
 
+### 2026-12-05
+
+- **PR #36**: Install Repo Skills 0.27.8
+
 ### 2026-11-28
 
 - **PR #31**: chore: read CI install and cache pins from the toolchain JSON
