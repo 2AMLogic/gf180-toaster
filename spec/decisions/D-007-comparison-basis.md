@@ -31,6 +31,21 @@ document 12-03-0003 (PT0271-2, 2012-03-28), lead-free DIP-8:
 | Supply | 3.5–5.5 V, ICC ≤ 500 µA running with unloaded outputs | Board rail at pin 8 must stay within 4.5–5.5 V during hold. Standby pin IDD is ≤ 100 µA. At 5 V the reference divider adds nominally 360 µA at 25 °C (D-005). |
 | Modes | Defrost / Reheat / Bagel | None — excluded until the basic timer, temperature input and hold-down driver are verified (CLAUDE.md) |
 
+**How to read the table.** Every figure in the right-hand column is a
+proposed target. None has been measured, and none is a claimed edge over the
+peer. For temperature compensation, cancel, power-on clear and oscillator-loss
+inhibit (rows 4, 6, 7 and 9), the PT8A2514A datasheet documents the function
+(an NTC in the application network, a cancel switch, POR clearing outputs,
+relay disabled on oscillator loss) but publishes no compensation curve,
+cancel-to-coil-current time, fresh-lever requirement or independent timeout.
+The comparison is therefore of functions. The GF180 bounds are bounds this
+part sets for itself, and the datasheet leaves the peer's values unstated.
+For the NTC open/short disposition and the brownout thresholds and re-arm
+(rows 8 and 10), no public toaster-IC datasheet or review states a
+comparable behaviour, so there is no peer figure to compare. The proposed
+behaviour is published as a design choice, with no implied advantage
+until the harness measures it.
+
 **PT8A2515** — same family, "Simple Timer", document 2013-07-0010
 (PT0272-3, 2013-08-01): 3.5–5.5 V, external R/C adjustable 30 s–20 min,
 TO-94 and SOT23-5 packages. Cited as the family's low-pin-count anchor for
