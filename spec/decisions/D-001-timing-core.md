@@ -59,16 +59,34 @@ equality. During acquisition, switch up at 1.005 times the midpoint and down
 at 0.995 times it. Saturate at the end levels. A potentiometer within a
 hysteresis band can select either adjacent level according to its history.
 
-Use a switched on-chip reference resistor from VDD to RSET and digitize
-the tap as a fraction of VDD. For tap fraction `v`, the resistance estimate
-is `Rref × v/(1−v)`. At wafer test fit the readout to two known resistors
-(47 and 470 kΩ) and store the calibration. This measures the absolute
-reference on each die. Require ≤ 1 % residual resistance error at the 25 °C
-probe condition, including offset and nonlinearity across the range.
-Allow a further ±1 % for the board setting including tolerance and
-temperature. A potentiometer qualifies only as a part held to ±1 % over
-that span, wiper and drift included: with the hot margin below, a ±2 %
-part mis-selects a level.
+Switch a nominal 150 kΩ reference from VDD to RSET and sample the tap with
+the 10-bit ratiometric converter shared with the NTC input (D-002). For tap
+fraction `v = RSET/(Rref + RSET)`, the decoder estimates resistance as
+`Rref_cal × v_read/(1−v_read)`. At 5 V and 25 °C the wafer tester measures
+the tap voltage with two known resistors (47 and 470 kΩ) and fits
+`Rref_cal` from `RSET × (1−v)/v`. With the reference switched off, sweep
+a tester-forced tap voltage to measure the converter offset independently.
+Store both trims and apply the offset correction to the RSET code divided
+by 1024. Allow ±1 % for the board resistance over temperature, including
+potentiometer wiper error and drift.
+
+Require the unloaded tap to stay within 0.18–0.82 VDD over the full board
+range, process and temperature. At nominal Rref the endpoints are 0.239
+and 0.758. Keep the probe calibration frozen over the operating range.
+
+- Rounding to the nearest code contributes at most 1/2048 of VDD. Allow a
+  further 0.0005 of VDD for residual offset, gain, nonlinearity, input
+  loading and settling. For `e = v_read − v`, the exact fractional error
+  in `v/(1−v)` is `e/[v × (1−v−e)]`. At either sign of the combined
+  error, the largest magnitude is 0.674 % or less (at the high tap with
+  positive error). Quantization alone contributes at most 0.332 %.
+- Allow ±0.30 % resistance-scale error for the reference fit and departure
+  of the complete resistor from the body drift below. For body ratio
+  `b = Rbody(T)/Rbody(25 °C)`, require `b × Rref_cal/Rref(T)` to lie
+  within 0.997–1.003. The combined readout factor lies between
+  `0.997 × (1−0.00674)` and `1.003 × (1+0.00674)`, inside 0.99–1.01.
+  This is the **entire ±1 % readout term**, including quantization. The
+  separate board tolerance and body drift enter the corner table below.
 
 Rref is the same high-poly film as the clock resistor, so its drift is a
 separate decode term, and it moves the estimate in a direction that depends
@@ -81,10 +99,10 @@ model's own typical is −939 ppm/K, inside that span). Rref falls when hot
 and rises when cold, and the quadratic term adds back 0.90 % at +60 K and
 0.31 % at −35 K. A lower Rref raises the tap, and the estimate
 `Rref_cal × v/(1−v)` becomes `Rset / (Rref(T)/Rref_cal)`: the decoder reads
-**high** when hot and **low** when cold. The ±1 % probe residual and ±1 %
+**high** when hot and **low** when cold. The ±1 % readout allocation and ±1 %
 board allowance are taken in the same direction as the drift:
 
-| Corner | Rref(T) / Rref(25 °C) | Reading / nominal |
+| Corner | Body ratio b | Reading / nominal |
 |---|---:|---:|
 | 85 °C (+60 K), −1200 ppm/K | 0.937036 | 1.01² / 0.937036 = **1.0886** (high extreme) |
 | 85 °C, −800 ppm/K | 0.961036 | 1.01² / 0.961036 = 1.0615 |
@@ -104,10 +122,10 @@ hysteresis in the direction that leaves less room.
 | Fallback, 8 | 1.1729 | +8.42 pts | 0.8526 | +8.52 pts |
 | Stretch, 30 | 1.0353 | **−5.33 pts** | 0.9659 | **−2.81 pts** |
 
-The 12-level target fits at both ends, with the hot upward transition the
-tighter at 1.61 percentage points. The 8-level fallback has ample room. The
-30-level stretch does not fit and needs Rref drift cancelled; that is a
-stretch-only decision, not made here. The quadratic term helps this
+Under these allocations the 12-level target fits at both ends. The tighter
+margin is 1.61 percentage points at the hot upward transition. The 8-level
+fallback fits. The 30-level stretch requires a separate decision on Rref
+drift cancellation. The quadratic term helps this
 decode (it pulls both extremes toward nominal), but it hurts the clock
 budget below, where it is applied in full. The ngspice RSET sweep includes the film TCR1 limits at −10 °C
 and 85 °C, with the model's TCR2 left in, and checks the hot upward and cold
@@ -291,15 +309,21 @@ same temperatures and subtracting the capacitor and delay terms.
 ## Verification
 
 Sweep RSET in both directions in ngspice, checking each nominal setting
-at both board tolerance limits and each transition. In cocotb check
-the latched level, terminal count and endpoints for all three ranges.
+at both board tolerance limits and both sides of each converter transition.
+Record the unloaded tap span, the displacement of code thresholds from the
+ideal half-LSB boundaries after offset correction, and the reference-scale
+factor above. Use the full resistor subcircuit including its two terminal
+resistors with their own temperature coefficients. Check the three limits
+(0.18–0.82, ±0.0005 and ±0.30 %) separately. Replay the measured codes
+through the calibrated decoder in cocotb and check latched levels, count
+endpoints and both hysteresis edges against the profile table.
 For each process/mismatch sample calibrate once at probe conditions.
 Freeze those codes across voltage and temperature. Cross the MOS, resistor
 and MIM corners independently, with the film TCR1 set separately to −1200
 and −800 ppm/K (override the model's temperature coefficient if its corners
 do not span them; leave TCR2 in) at −10 °C and +85 °C, add the independent
-`c_tc1` sweep above, then run Monte Carlo. Re-derive the sloped-tap α from the
-swept result. Report code saturation,
-decode errors, each period-error contribution and end-to-end time including
+`c_tc1` sweep above, then run Monte Carlo. Re-derive the sloped-tap α
+with the terminal resistances included in the oscillator as well. Report code
+saturation, decode errors, each period-error contribution and end-to-end time including
 the D-003 release delay. A sweep that re-trims at each temperature cannot
 verify this budget.

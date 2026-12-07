@@ -28,7 +28,7 @@ resistor share a pin budget the 8-pin target (row 12) already fully spends.
 
 Option 2. NTC pin 4: an NTC of the 10 kΩ-at-25 °C class from VDD to pin 4,
 and a board slope resistor from pin 4 to GND. An internal window comparator
-flags the tap as healthy or faulted, and a 7-bit ratiometric converter
+flags the tap as healthy or faulted, and a 10-bit ratiometric converter
 reads its magnitude (below). The reference circuit below specifies the thermistor and
 slope resistor for verification. Row 4 keeps the 0–50 % target cut and
 0–25 % fallback cut. The board selects the slope resistor; the chip
@@ -76,25 +76,27 @@ The window comparator (thresholds 0.15 and 0.85 VDD) only says healthy or
 faulted: 0.30, 0.50 and 0.70 VDD all read "in window" yet need 240, 180 and
 120 s, so it cannot set the deadline. The magnitude comes from a converter:
 
-- **Converter.** A 7-bit successive-approximation converter against a
-  resistor ladder from VDD, so the code is `round(128 × f)` and the supply
-  value cancels. It is the same ratiometric digitizer D-001 uses for the RSET
-  tap; no second converter is added to the area inventory (D-006). LSB is
-  0.78 percentage points of VDD.
+- **Converter.** The NTC and RSET taps share one 10-bit successive-approximation
+  converter with a resistor ladder referenced to VDD (D-001, D-006).
+  Its ideal code is `k = clamp(floor(1024 × f + 0.5), 0, 1023)`.
+  One LSB is 1/1024 of VDD. D-001 sets the resolution and the tighter
+  transfer requirement for RSET.
 - **When.** One conversion after the 10 ms low qualification and the RSET
   decode, with at least 1 ms of settling for the source impedance
   (slope resistor in parallel with the NTC, up to 20 kΩ), then
   latched for the run. A code at the end of the window is clamped
   by the law above. The window comparator result is latched with it.
-- **Arithmetic.** The reduction is computed from the code in fixed point
-  with at least 12 fractional bits, then applied by `floor` to the count as
-  above, so arithmetic rounding adds less than 0.01 percentage point of cut.
+- **Arithmetic.** Substituting `f = k/1024` into the law gives
+  `u = clamp(5k − 1536, 0, 2048)`. The cut is exactly `u/4096` at target
+  and `u/8192` at fallback. Round down once, at the final tick count.
 - **Error budget.** The cut error is `R_max × Δf / (f_hi − f_lo)`, which is
   1.25 × Δf at target. The ±2 point limit therefore allows Δf = ±1.6
-  percentage points of VDD at target (±3.2 at fallback). Allocate quantization
-  ±0.4 (half an LSB), converter offset and nonlinearity ±0.8, ladder and
-  reference ratio drift ±0.2, and input loading and leakage ±0.2. These
-  are allocations until ngspice measures them.
+  percentage points of VDD at target (±3.2 at fallback). Across the healthy
+  window, half an LSB costs ≤0.05 point of VDD. Allow ±0.8 for converter
+  offset and nonlinearity, ±0.2 for ladder and reference ratio drift, and
+  ±0.2 for input loading and leakage. The sum is 1.25 points of VDD, or
+  1.5625 points of cut at target, before the final rounding of less than
+  one tick. These are NTC-channel allocations for verification.
 
 The test path matches this: the cocotb bench no longer injects a decoded
 fraction at the chip boundary. It drives the tap as a real-valued voltage
@@ -120,9 +122,10 @@ For each temperature, bound `R_NTC` by multiplying its nominal value by
 `(1 ± 0.02)` and `(1 ± d_B)`, with `d_B` the tabulated resistance deviation
 due to B tolerance. The lowest tap uses the lowest slope resistor and
 highest NTC resistance. The highest tap uses the opposite extremes. The
-times below apply the target law and round the count down at 8192 Hz for a
-240 s setting. They reflect component tolerance at fixed sensor temperature
-and nominal chip transfer and clock.
+times below apply the continuous target law and round the count down at
+8192 Hz for a 240 s setting. They isolate component tolerance at fixed
+sensor temperature. The verification below compares the digitized result
+with these reference values.
 
 | Sensor temperature | Nominal R_NTC | d_B | Nominal f (min–max) | Tap at 5.0 V, nominal (min–max) | Time, nominal (min–max) | Worst margin above 0.15 / below 0.85 (fraction of VDD) |
 |---|---:|---:|---:|---:|---:|---:|
@@ -172,12 +175,15 @@ tolerances. Board standby current at 25 °C for this divider is in D-005.
 ## Verification
 
 In cocotb apply tap voltage ratios 0.30, 0.50 and 0.70 as real values
-through the converter model above at the qualified start. For 240 s target and 180 s fallback selections, check
-240/180/120 s and 180/157.5/135 s, respectively, to within one tick. Also
+through the ideal 10-bit transfer at the qualified start. For 240 s target
+and 180 s fallback selections, check 240/180/120 s and 180/157.5/135 s,
+respectively, to within one tick. Also
 apply the nominal fractions and tolerance endpoints from the reference
-table, and check the reference target counts from the law using the
-unrounded fractions. Verify that a healthy change during hold leaves the
-latched count intact.
+table. Check the count exactly against the integer law for the returned
+code. Compare the resulting cut to the continuous law at the applied
+fraction within ±2 percentage points, including when replaying measured
+corner codes. Verify that a healthy change during hold leaves the latched
+count intact.
 
 In ngspice with `klt sim`, model the vendor R/T table, component tolerance,
 input loading and comparator drift over the supply and chip corner grid.
@@ -185,7 +191,7 @@ Sweep 25–75 °C sensor temperature independently of chip temperature. Check
 both endpoint margins against the measured thresholds, monotonic shortening
 and cut error within ±2 percentage points of selected time at every corner.
 Measure converter transfer (offset, nonlinearity, source-impedance and
-supply sensitivity) and check it against the ±1.6 point allocation.
+supply sensitivity) and check it against the ±1.25 point NTC input budget.
 Test open and short at both supply limits and across the chip corners.
 In cocotb inject both faults before start and during a shortened run.
 Verify that the full selected time is measured from the original start

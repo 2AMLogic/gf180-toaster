@@ -59,7 +59,7 @@ target/fallback/stretch values. Per-row verification methods are in the spec.
 | Parameter | Target | Fallback | Stretch |
 |---|---|---|---|
 | Supply voltage | 5 V ± 10 % (4.5 V–5.5 V), external low-voltage supply | 5 V ± 5 % (regulated rail assumed) | 3.0 V–5.5 V single rail |
-| Browning time range | 20 s–240 s in 20 s steps (12 levels), set by one external resistor or potentiometer on RSET (47 kΩ–470 kΩ) | 40 s–180 s in 20 s steps (8 levels), same RSET interface | 10 s–300 s in 10 s steps (30 levels) |
+| Browning time range | 20 s–240 s in 20 s steps (12 levels), set by one external resistor or potentiometer on RSET (47 kΩ–470 kΩ; a potentiometer must hold ±1 % over temperature, D-001) | 40 s–180 s in 20 s steps (8 levels), same RSET interface | 10 s–300 s in 10 s steps (30 levels) |
 | Timing accuracy | ± 5 % of selected time over −10 °C to +85 °C and the target supply range | ± 10 % under the same conditions | ± 2 % |
 | Temperature compensation | Time shortened from an external NTC (10 kΩ at 25 °C class) with the compensation strength set by one board resistor; reduction is linear in the NTC tap fraction, 0 % at or below 0.30 VDD and 50 % at or above 0.70 VDD, sampled once at start (D-002); compensation never extends the time | Reduction span 0–25 % | Proportional compensation, no quantization |
 | Hold-down output | Low-side driver sinking ≥ 50 mA at VOL ≤ 0.6 V across corners, for a holding solenoid or an external transistor; external coil clamp mandatory | ≥ 30 mA sink; external transistor mandatory above that | ≥ 150 mA sink |
@@ -68,7 +68,7 @@ target/fallback/stretch values. Per-row verification methods are in the spec.
 | NTC fault behaviour | Open or shorted NTC disables compensation; the selected time stands; the max-time limit still applies | — | Fault class readable on TEST |
 | Max-time limit | Any hold ends by 1.25 × the maximum settable time (300 s at target range) regardless of timing-core state | Fixed 300 s absolute ceiling | Ceiling follows the stretch range (375 s) |
 | Supply-loss behaviour | Hold released at falling BOR (2.65–2.75 V). Rising recovery threshold 2.85–2.95 V, with hysteresis ≥ 150 mV per die. A valid start still needs a new qualified high then low after recovery (D-004, D-005) | — | — |
-| Standby current | ≤ 100 µA at the IC VDD pin with the lever up and driver off (external NTC divider measured separately) | ≤ 250 µA | ≤ 20 µA |
+| Standby current (pin IDD) | ≤ 100 µA at the IC VDD pin with the lever up and driver off (external NTC divider measured separately) | ≤ 250 µA | ≤ 20 µA |
 | Pin count | ≤ 8 signal and supply pins, one pin list shared by DIP-8 and SOIC-8 housings (separate board footprints, D-006) | 8 pins, TEST power-on-strapped to LEVER_N | 6 pins (TEST strap removed, NC dropped) |
 | AREA | ≤ 0.25 mm² core | ≤ 0.50 mm² core | ≤ 0.10 mm² core |
 
