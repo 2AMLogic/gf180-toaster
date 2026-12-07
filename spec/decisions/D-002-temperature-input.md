@@ -97,7 +97,15 @@ faulted: 0.30, 0.50 and 0.70 VDD all read "in window" yet need 240, 180 and
   offset and nonlinearity, ±0.2 for ladder and reference ratio drift, and
   ±0.2 for input loading and leakage. The sum is 1.25 points of VDD, or
   1.5625 points of cut at target, before the final rounding of less than
-  one tick. These are NTC-channel allocations for verification.
+  one tick. These are NTC-channel allocations for verification. They are not
+independent of D-001: the converter is shared, so its nonlinearity (INL)
+must meet the tighter RSET limit, and the stored offset trim removes offset
+only, not INL. The ±0.8 point NTC allowance for offset and nonlinearity is
+therefore a ceiling that is met only if the converter's INL stays within
+D-001's ±0.0005 VDD residual (0.05 point); the NTC budget is derived from
+that limit, and a converter whose offset-trimmed INL exceeds it fails row 2
+regardless of this allowance. Verification measures INL once, against the
+tighter limit.
 
 The test path matches this: the cocotb bench no longer injects a decoded
 fraction at the chip boundary. It drives the tap as a real-valued voltage

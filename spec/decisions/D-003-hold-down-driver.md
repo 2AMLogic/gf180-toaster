@@ -69,12 +69,17 @@ nonzero). In every case the coil supply must not exceed the chip's own VDD
 rail above is therefore allowed only with VDD at or above 5.0 V, and a
 separate coil rail is otherwise tied to or below VDD. DRV carries no
 VDD-referenced clamp or ESD diode; its pad protection returns to GND only,
-so the freewheel excursion above VDD (coil supply plus clamp Vf, up to
-0.85 V above a 4.5 V VDD) does not conduct into the supply. That is a
-design requirement, confirmed in the release-transient sweep by recording
+so the freewheel excursion above VDD, which with `Vcoil ≤ VDD` is at most
+the clamp Vf (max) plus overshoot, does not conduct into the supply. The
+worst cases the two permitted clamp options allow are 0.35 V + 0.15 V =
+0.50 V above VDD (coil on VDD, Schottky-class clamp) and 1.00 V above VDD
+(separate rail of at most 5.0 V, 1N4148-class clamp, VDD at least 5.0 V).
+The release sweep qualifies at the 1.00 V level. That is a design
+requirement, confirmed in the release-transient sweep by recording
 the current into VDD with DRV above VDD (Verification). Such a path would
 also corrupt rows 10 and 11, since a BOR event or an IDD reading on release
-would then reflect coil energy. The datasheet-to-be states this as a board requirement. The 6.0 V
+would then reflect coil energy. The datasheet-to-be states this as a board
+requirement. The 6.0 V
 figure is a board-interface ceiling taken from the DRM's DC operating limit,
 not a confirmed rating of the selected output device. The device's own
 absolute-maximum and repetitive-stress ratings are still confirmed at

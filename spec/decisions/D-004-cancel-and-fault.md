@@ -98,7 +98,17 @@ Safety invariants, one per pre-ratification gap:
   second reference. A power-good monitor on the core output and the
   regulated local rail commands the driver off through the independent
   release path (the same path as cancel, which works with both oscillators
-  stopped and is unclocked, see "Time bases for the release path") whenever either leaves its window. The hold then stays
+  stopped and is unclocked, see "Time bases for the release path") whenever either leaves its window.
+  The monitor's own reference is **not** the bandgap: it compares the core
+  output and the local rail against fixed fractions of VDD from a
+  resistor-ratio divider, so the bandgap cannot be both the thing watched and
+  the yardstick. Its trip levels are therefore ratiometric to VDD and are
+  swept against the 4.5–5.5 V range and down to the 2.65 V floor in
+  verification. Exclusion, stated for row 9: slow drift of the core that stays
+  inside the monitor window moves the watchdog and main clock together and is
+  not detected; the ceiling then carries the full row 3 / D-004 timing error,
+  not an independent one. Row 9's ceiling is a bound on counter and clock
+  failure, not on bandgap drift. The hold then stays
   released until a fresh re-arm. A reference failure therefore releases the coil
   instead of holding it with no ceiling. cocotb injects a power-good loss
   at every point of a run (before start, early, past the earliest watchdog

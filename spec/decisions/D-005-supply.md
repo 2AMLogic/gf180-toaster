@@ -70,6 +70,17 @@ so a 50 mA load step at 3.0 V can re-trigger BOR. Row 10 gives no stretch
 window, so the 3.0 V stretch of row 1 cannot be attempted until a second,
 lower BOR window is added by a decision-record update. It is not
 ratified with the target.
+The row 10 levels hold under a stated envelope, not unconditionally: a
+supply that falls through the trip at no more than 2.30 mV/µs and stays
+below the falling trip for at least 30 µs. A faster or shorter dip is
+outside the guarantee; the requirement there is only that DRV is never
+asserted by a dip the monitor did not resolve, and that a dip which does
+trip leaves the release latched. The envelope values are adopted from the
+same-PDK sibling gf180-temp-por's ratified brownout clauses as a starting
+point; the ramp-rate and dwell sweeps below measure this design and may
+move them by a decision-record update, never silently. Spurious asserts
+above the rising trip are counted in the Monte Carlo campaign and must be
+zero.
 These are proposed design limits. On recovery the rising trip releases
 BOR. DRV stays inhibited until reset is clear, trim is valid and the lever
 completes the fresh high-then-low re-arm in D-004.
@@ -111,7 +122,7 @@ Supply grid (4.5–5.5 V, plus the fallback and stretch spans) across the
 `klt sim` corner grid in ngspice: oscillator period, driver sink current,
 IDD. In ngspice use falling and rising supply ramps across the MOS,
 resistor and MIM corners, −10 °C to +85 °C and mismatch. Sweep ramp
-rates and include plateaus bracketing each trip. Record both trip voltages
+rates from below to above 2.30 mV/µs and dip dwell from below to above 30 µs, and include plateaus bracketing each trip, to locate the envelope edges. Record both trip voltages
 and their difference for each sample, and enforce all three limits above.
 Row 10 (both BOR trips and per-die hysteresis) and row 11 (pin IDD on the
 standby test grid) are statistical: run a Monte Carlo campaign with

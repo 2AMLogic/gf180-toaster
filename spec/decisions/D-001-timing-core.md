@@ -68,7 +68,18 @@ the tap voltage with two known resistors (47 and 470 kΩ) and fits
 a tester-forced tap voltage to measure the converter offset independently.
 Store both trims and apply the offset correction to the RSET code divided
 by 1024. Allow ±1 % for the board resistance over temperature, including
-potentiometer wiper error and drift.
+potentiometer wiper error and drift. Over the 95 K span of −10…+85 °C that
+allowance is about 105 ppm/K in total, wiper drift included, and it is spent
+inside the 1.61-point hot-edge decode margin at 12 levels below. This record
+cites **no potentiometer part** that meets it: ±100 ppm/K cermet trimmer
+temperature coefficients are common in vendor listings, but that alone is
+0.95 % over the span with nothing left for wiper drift or setting stability,
+so none is claimed to comply. A set of fixed resistors with a 25 ppm/K-class temperature
+coefficient would leave margin, but no series is cited here either; a
+potentiometer is allowed only if its datasheet states a total tolerance of ±1 % over the span
+including wiper. The board-allowance sweep in Verification therefore also runs
+±1.5 % and ±2 %, and if the part cannot hold ±1 %, the allowance widens and
+the level count is re-derived by a decision-record update.
 
 Require the unloaded tap to stay within 0.18–0.82 VDD over the full board
 range, process and temperature. With the ±1 % board tolerance, the 474.7 kΩ
@@ -141,6 +152,12 @@ Once latched, resistor tolerance contributes zero period error.
 Use an 8192 Hz nominal relaxation oscillator with a GF180 2 fF/µm² MIM
 capacitor (`mim_2p0fF`). Its ramp time scales with `C × ΔV / I`. The
 PDK scales this capacitor by 0.90 and 1.10 at its fast and slow corners.
+Those are the ngspice model's corner multipliers, not the published spread:
+the sibling gf180-rcosc sizes its trim from the PDK's published
+`elec_specs` spread (±15.33 % MIM, ±20 % poly). This design sizes trim range
+and corner sweep against the larger of the two, so the 0.5–1.5 current range
+below is verified to cover ±15.33 % capacitance and ±20 % resistance together, and the
+sweep adds those spreads as corners beyond 0.90/1.10.
 At wafer probe, compare the complete oscillator with a tester time reference
 at 5 V and 25 °C and trim the charging current. An 8-bit current adjustment
 from 0.5 to 1.5 times nominal covers the capacitor scale alone. Verify that it
