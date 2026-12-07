@@ -58,8 +58,17 @@ At each supply and temperature require
 `Vcoil + Vf(max at initial current) + wiring overshoot ≤ 6.0 V` at DRV,
 and compliance with the selected pad and transistor operating limits.
 A board sharing the 5.5 V rail has at most 0.5 V for diode drop and
-overshoot together. Use a separately bounded low-voltage coil rail if the
-diode cannot meet that sum. Verify pulse-current and repetitive energy
+overshoot together. A 1N4148-class diode (Vf up to 1.0 V at current) cannot
+meet that sum: 5.5 V + 1.0 V = 6.5 V at DRV. The board clamp is therefore a
+Schottky or peak-capping part with Vf (max, at the initial current and
+−10 °C) ≤ 0.35 V, leaving 0.15 V for overshoot; or the coil runs from a
+separately bounded rail of at most 5.0 V with a 1N4148-class clamp (5.0 V +
+1.0 V = 6.0 V, no margin, so the coil rail must be lower if overshoot is
+nonzero). The datasheet-to-be states this as a board requirement. The 6.0 V
+figure is a board-interface ceiling taken from the DRM's DC operating limit,
+not a confirmed rating of the selected output device. The device's own
+absolute-maximum and repetitive-stress ratings are still confirmed at
+design time (Verification). Verify pulse-current and repetitive energy
 ratings at the maximum stored energy, `L × I² / 2`.
 
 Measure winding current in the freewheel loop. Operational zero is the

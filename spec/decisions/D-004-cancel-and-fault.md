@@ -66,6 +66,19 @@ Safety invariants, one per pre-ratification gap:
   the original start plus the selected time. Elapsed time keeps counting
   and the watchdog keeps its original deadline. A fault after release
   cannot reassert hold. Re-evaluate the sensor at the next valid start.
+- **Reference loss (row 9):** the watchdog's bias and regulated local rail
+  come from the same bandgap core as the main clock, so the oscillator is
+  independent of the main counter and clock but **not** of that core. The core
+  is declared a common-cause element and handled by release, not by a
+  second reference. A power-good monitor on the core output and the
+  regulated local rail commands the driver off through the independent
+  release path (the same path as cancel, which works with both oscillators
+  stopped) whenever either leaves its window. The hold then stays
+  released until a fresh re-arm. A reference failure therefore releases the coil
+  instead of holding it with no ceiling. cocotb injects a power-good loss
+  at every point of a run (before start, early, past the earliest watchdog
+  trip) and ngspice sweeps the monitor's trip levels over corners to check
+  that it trips before the clock errors exceed the table above.
 - **Max-time limit (row 9):** any hold ends by 1.25 × the maximum settable
   time — 300 s at the target range — regardless of timing-core state,
   including a stalled clock or corrupted count. Arm a separate relaxation
@@ -110,22 +123,29 @@ trip. Select the 375 s ceiling together with the 300 s stretch range.
 #### Basis for the 3.8 % and the fallback gap
 
 The 3.8 % combined allowance is unchanged. Only its split moved: temperature
-2.63 % and supply 1.17 %, so the trip window and the table above stand. The
-split is a D-001 correction, not a relaxation.
+2.77 % and supply 1.03 % (it was 2.63 % and 1.17 %), so the trip window and the
+table above stand. The split is a D-001 correction, not a relaxation. The
+earliest-trip and longest-normal-hold figures in the table depend only on the
+5.0 % total, so the 2.0 s gap is unchanged.
 
 The watchdog oscillator uses its own copy of the D-001 sloped-tap bias,
-so its temperature term is the D-001 itemization: 2.63 % over −10…+85 °C
-after a 25 °C trim (film-to-bias ratio 1.28 %, MIM bounded at 0.15 %,
-sloped-tap error 0.6 %, comparator drift 0.6 %). The MIM coefficient is
+so its temperature term is the D-001 itemization: 2.77 % over −10…+85 °C
+after a 25 °C trim (film-to-bias ratio 1.42 % with the film's quadratic
+coefficient included, MIM bounded at 0.15 %, sloped-tap error 0.6 %,
+comparator drift 0.6 %). The MIM coefficient is
 bounded by the D-001 assumption (typical 18.8 ppm/K scaled by 1.248), not a
-published maximum. That leaves 1.17 % for supply across 5.5 V
+published maximum. The watchdog's own capacitor is covered by the D-001
+independent `c_tc1` sweep and by the same forced-current probe measurement
+on its own oscillator (two forced currents, 25 °C and 85 °C). The
+watchdog's temperature budget is accepted only if both give a coefficient at
+or below 25 ppm/K. That leaves 1.03 % for supply across 5.5 V
 down to the 2.65 V design floor, a 2:1 span. The sibling gf180-rcosc
 measured −2.07 % / +1.17 % for ±10 % of VDD, about 3.2 % per 20 % of
 rail ([budget](https://github.com/2AMLogic/gf180-rcosc/blob/fbee4fc3/README.md#L92-L95)).
-An unregulated oscillator would exceed 1.17 % several-fold over this
+An unregulated oscillator would exceed 1.03 % several-fold over this
 span, so the oscillator and counter run from a local rail regulated from
 the bandgap core, with its setpoint below 2.65 V minus the regulator's
-dropout so it stays in regulation to the floor. The 1.17 % is the line
+dropout so it stays in regulation to the floor. The 1.03 % is the line
 regulation residual and an unmeasured allocation. The ngspice sweep to
 2.65 V verifies it, together with the logic at that supply.
 

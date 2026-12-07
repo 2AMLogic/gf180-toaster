@@ -65,7 +65,7 @@ fallback (2×), ≤ 0.10 mm² stretch (0.4×). No bottom-up estimate exists yet,
 so they are a cost proxy for the 8-pin cost class, not derived values.
 The contributors the decision records add are two oscillators with MIM
 capacitors and two eFuse code fields (D-001, D-004), 22-bit and 19-bit
-counters, an RSET readout, a window comparator (D-002), a 6 V low-side
+counters, a shared 7-bit ratiometric converter for the RSET and NTC taps and a window comparator (D-002), a 6 V low-side
 driver sized for ≥ 50 mA (D-003) and the POR/BOR supervisor (D-005).
 
 "Core" is the bounding rectangle of all placed logic, analog blocks, eFuse

@@ -66,23 +66,30 @@ is `Rref × v/(1−v)`. At wafer test fit the readout to two known resistors
 reference on each die. Require ≤ 1 % residual resistance error at the 25 °C
 probe condition, including offset and nonlinearity across the range.
 Allow a further ±1 % for the board setting including tolerance and
-temperature.
+temperature. A potentiometer qualifies only as a part held to ±1 % over
+that span, wiper and drift included: with the hot margin below, a ±2 %
+part mis-selects a level.
 
 Rref is the same high-poly film as the clock resistor, so its drift is a
 separate decode term, and it moves the estimate in a direction that depends
 on temperature. The stored calibration fixes Rref at its 25 °C value. The
-film TCR1 is −1200 / −1000 / −800 ppm/K (min/typ/max), so Rref falls when
-hot and rises when cold. A lower Rref raises the tap, and the estimate
+pinned GF180 model gives the film a linear coefficient and a quadratic one:
+`R(T)/R25 = 1 + TCR1 × ΔT + TCR2 × ΔT²`, with TCR2 = +2.51e-6 /K²
+([model](https://github.com/google/globalfoundries-pdk-libs-gf180mcu_fd_pr/blob/9f992d5a9186d1f7820c58f039c484ad35b2edea/models/ngspice/sm141064.ngspice#L38835-L38872)).
+TCR1 is −1200 / −1000 / −800 ppm/K (min/typ/max) in the foundry table (the
+model's own typical is −939 ppm/K, inside that span). Rref falls when hot
+and rises when cold, and the quadratic term adds back 0.90 % at +60 K and
+0.31 % at −35 K. A lower Rref raises the tap, and the estimate
 `Rref_cal × v/(1−v)` becomes `Rset / (Rref(T)/Rref_cal)`: the decoder reads
 **high** when hot and **low** when cold. The ±1 % probe residual and ±1 %
 board allowance are taken in the same direction as the drift:
 
 | Corner | Rref(T) / Rref(25 °C) | Reading / nominal |
 |---|---:|---:|
-| 85 °C (60 K), −1200 ppm/K | 0.928 | 1.01² / 0.928 = **1.0992** (high extreme) |
-| 85 °C, −800 ppm/K | 0.952 | 0.99² / 0.952 = 1.0295 |
-| −10 °C (35 K), −800 ppm/K | 1.028 | 1.01² / 1.028 = 0.9924 |
-| −10 °C, −1200 ppm/K | 1.042 | 0.99² / 1.042 = **0.9406** (low extreme) |
+| 85 °C (+60 K), −1200 ppm/K | 0.937036 | 1.01² / 0.937036 = **1.0886** (high extreme) |
+| 85 °C, −800 ppm/K | 0.961036 | 1.01² / 0.961036 = 1.0615 |
+| −10 °C (−35 K), −800 ppm/K | 1.031075 | 0.99² / 1.031075 = 0.9506 |
+| −10 °C, −1200 ppm/K | 1.045075 | 0.99² / 1.045075 = **0.9378** (low extreme) |
 
 The hot reading stays above nominal and the cold reading below it, so the
 two directions are checked against different edges. The upper edge is
@@ -91,21 +98,21 @@ edge is 1.005 × 10^(−1/(2(n−1))), the upper edge of the down-switch band.
 Each is the geometric midpoint of adjacent settings moved by the 0.5 %
 hysteresis in the direction that leaves less room.
 
-| Profile (levels) | Upper edge | Hot margin (to 1.0992) | Lower edge | Cold margin (from 0.9406) |
+| Profile (levels) | Upper edge | Hot margin (to 1.0886) | Lower edge | Cold margin (from 0.9378) |
 |---|---:|---:|---:|---:|
-| Target, 12 | 1.1048 | +0.55 pts | 0.9051 | +3.5 pts |
-| Fallback, 8 | 1.1729 | +7.4 pts | 0.8526 | +8.8 pts |
-| Stretch, 30 | 1.0353 | **−6.4 pts** | 0.9659 | **−2.5 pts** |
+| Target, 12 | 1.1048 | +1.61 pts | 0.9051 | +3.27 pts |
+| Fallback, 8 | 1.1729 | +8.42 pts | 0.8526 | +8.52 pts |
+| Stretch, 30 | 1.0353 | **−5.33 pts** | 0.9659 | **−2.81 pts** |
 
 The 12-level target fits at both ends, with the hot upward transition the
-tighter at 0.55 percentage points. The 8-level fallback has ample room. The
+tighter at 1.61 percentage points. The 8-level fallback has ample room. The
 30-level stretch does not fit and needs Rref drift cancelled; that is a
-stretch-only decision, not made here. An earlier draft of this record
-measured the hot error against the lower boundary, which is the wrong
-direction. The ngspice RSET sweep includes the film TCR1 limits at −10 °C
-and 85 °C and checks the hot upward and cold downward transitions of every
-profile. A wrong level is a row 2 failure. Once latched, resistor tolerance
-contributes zero period error.
+stretch-only decision, not made here. The quadratic term helps this
+decode (it pulls both extremes toward nominal), but it hurts the clock
+budget below, where it is applied in full. The ngspice RSET sweep includes the film TCR1 limits at −10 °C
+and 85 °C, with the model's TCR2 left in, and checks the hot upward and cold
+downward transitions of every profile. A wrong level is a row 2 failure.
+Once latched, resistor tolerance contributes zero period error.
 
 ### Clock and time budget
 
@@ -129,17 +136,28 @@ The row 3 test disables shortening and measures from the start of hold.
 | Worst-case contribution to base time, relative to nominal | Target allowance |
 |---|---:|
 | Residual period error at probe, including MIM spread after trim, code step and tester uncertainty | 1.0 % |
-| Period change with temperature at 5 V after trim (capacitor, bias, threshold and comparator delay), itemized below | 2.63 % |
-| Additional period change with supply at **each** temperature, including interactions | 0.87 % |
+| Period change with temperature at 5 V after trim (capacitor, bias, threshold and comparator delay), itemized below | 2.77 % |
+| Additional period change with supply at **each** temperature, including interactions | 0.73 % |
 | Count phase, rounding and output release combined | 0.5 % |
 | **Total absolute allowance** | **5.0 %** |
 
 All allowances use the same nominal-time denominator and add worst case.
 The 0.5 % allowance gives 100 ms even at the shortest 20 s target.
-The temperature item rose from 2.5 % to 2.63 % when its arithmetic was
-corrected (below). The 0.13 % comes out of the supply allowance so the total
-stays 5.0 %. The supply item is an unmeasured allocation, so this is a
-tighter target for the sweep to confirm, not new evidence.
+The temperature item is 2.77 %: it rose from 2.5 % to 2.63 % when its
+arithmetic was corrected, and to 2.77 % when the film's quadratic
+coefficient and the −10 °C end were added (below). Each rise comes out of
+the supply allowance (0.87 % to 0.73 %), so the total stays 5.0 %. The
+supply item is an unmeasured allocation, so this is a tighter target for the
+sweep to confirm, not new evidence. It is met the way D-004 meets the
+watchdog's: the oscillator, comparator and counter run from a local rail
+regulated from the bandgap core, with its setpoint below the 4.5 V
+operating minimum minus the regulator's dropout. The 0.73 % is then
+the line-regulation residual over 4.5–5.5 V. It is not scaled from the
+sibling gf180-rcosc, which measured −2.07 % / +1.17 % for ±10 % of an
+unregulated rail ([budget](https://github.com/2AMLogic/gf180-rcosc/blob/fbee4fc3/README.md#L92-L95)),
+and an unregulated oscillator would exceed it. If the sweep over the regulated
+rail shows more than 0.73 %, widen it only through a decision-record
+update, not silently.
 Calibration is per die at one temperature. The same codes must meet the
 budget at every operating point on that die. These are design allocations
 for the ±5 % target. The ±2 % stretch requires its own end-to-end result.
@@ -147,48 +165,96 @@ for the ±5 % target. The ±2 % stretch requires its own end-to-end result.
 ### Temperature allowance: mechanism and arithmetic
 
 The foundry's high-poly resistor (1 kΩ/□ typ) has TCR1 of −1200 / −1000 /
-−800 ppm/K (min/typ/max). The selected 2.0 fF/µm² MIM capacitor
-(`mim_2p0fF`) has TC1 of +18.8 ppm/K typical and **no published maximum**
+−800 ppm/K (min/typ/max) and, in the pinned model, a quadratic coefficient
+TCR2 = +2.51e-6 /K² about 25 °C (see above). The selected 2.0 fF/µm² MIM
+capacitor (`mim_2p0fF`) has TC1 of +18.8 ppm/K typical in the foundry table
+and **no published maximum**
 ([resistor table](https://github.com/google/gf180mcu-pdk/blob/de3240d7529a6970437ac3344820aaae7839f215/docs/analog/spice/elec_specs/tables_clear/6_Passive_Elements1.csv),
 [2.0 fF/µm² table](https://github.com/google/gf180mcu-pdk/blob/de3240d7529a6970437ac3344820aaae7839f215/docs/analog/spice/elec_specs/tables_clear/6_Passive_Elements6.csv)).
 The +9.9 / +13.3 / +16.6 ppm/K figures belong to the 1.5 fF/µm² part and
 are not used for the selected one.
 A charging current of Vref/R from a flat reference makes the period
-proportional to R. After a 25 °C trim it then shortens by 6.0 % at 85 °C
-(−7.2 % to −4.8 % across the TCR limits), more than twice the 2.63 %
-allowance. The sibling gf180-rcosc accepts this drift (DR-0003, DR-0004,
+proportional to R. After a 25 °C trim it then shortens by 5.1 % typically at
+85 °C (−6.3 % to −3.9 % across the TCR1 limits with curvature), well over
+the 2.77 % allowance. The sibling gf180-rcosc accepts this drift (DR-0003, DR-0004,
 +8.8 % / −10.8 % post-trim over −40…+85 °C) and relies on runtime
 discipline against an external time reference. This chip has no such
 reference (option 4), so the drift must cancel in the bias.
 
 Bias and reference: derive the charging current from a bandgap-core
-reference with a deliberately sloped tap, `Vref(T) = Vref25 × (1 + α(T−25))`
-with α set to the typical film TCR1, −1000 ppm/K, through the same resistor
-film. `I = Vref(T)/R(T)` is then flat to first order. The ramp swing ΔV
-comes from a separate flat tap of the same core, so it does not follow the
-slope. The two taps are weights of one CTAT/PTAT mix, as in the sibling
-gf180-bandgap block; this record does not claim that block's results.
+reference with a deliberately sloped tap, `Vref(T) = Vref25 × (1 + α(T−25))`,
+through the same resistor film. `I = Vref(T)/R(T)` is then flat to first
+order. The film is not linear: its quadratic term is positive on both sides
+of 25 °C, so a linear tap cannot track it at both ends. α is therefore
+**not** set to the typical TCR1. It is set to **−870 ppm/K**, the value that
+equalizes the worst film-to-tap error at the two ends of the span with the
+quadratic term included (the sweep below re-derives it from the final
+model). The ramp swing ΔV comes from a separate flat tap of the same core, so
+it does not follow the slope. The two taps are weights of one CTAT/PTAT
+mix, as in the sibling gf180-bandgap block; this record does not claim that
+block's results.
 
-| Temperature item (hot end, 60 K from the 25 °C trim; the −10 °C end spans 35 K) | Basis | Allowance |
+| Temperature item (hot end 60 K from the 25 °C trim; the −10 °C end spans −35 K) | Basis | Allowance |
 |---|---|---:|
-| Film and sloped bias, as a ratio: at 85 °C the film at the −800 ppm/K corner is 0.952 and the −1000 ppm/K sloped tap is 0.940, so R/Vref changes by 0.952 / 0.940 − 1 = +1.2766 % (−1.2766 % at the −1200 ppm/K corner) | exact ratio, not the linear 200 ppm/K × 60 K | 1.28 % |
-| MIM TC1 | bounded 23.5 ppm/K × 60 K = 0.141 % (typical alone is 18.8 × 60 = 0.113 %) | 0.15 % |
-| Sloped-tap error: slope tolerance and curvature (the foundry table gives no TCR2) | allocation, unmeasured | 0.60 % |
+| Film and sloped bias, as a ratio R(T)/R25 over 1 + α(T−25), with TCR1 at its limits and TCR2 = +2.51e-6 /K². Hot: tap 0.9478, film 0.937036–0.961036, so −1.14 % to +1.40 %. Cold: tap 1.03045, film 1.031075–1.045075, so +0.06 % to +1.42 % | exact ratio, not a linear ppm/K × K product | 1.42 % |
+| MIM TC1 | bounded 23.5 ppm/K × 60 K = 0.141 % (typical alone is 18.8 × 60 = 0.113 %); the pinned model's own coefficient is 14.6 ppm/K | 0.15 % |
+| Sloped-tap error: slope tolerance (the film curvature is itemized in row 1, not here) | allocation, unmeasured | 0.60 % |
 | Comparator and threshold delay drift | allocation, unmeasured | 0.60 % |
-| **Total** | | **2.63 %** |
+| **Total** | | **2.77 %** |
 
-The first row is arithmetic from foundry data. The capacitor row is a
+For comparison, a linear tap with α = −1000 ppm/K (the earlier choice) gives
+−0.32 % to +2.24 % at the hot end from the same film, because the
+curvature moves the film's hot value away from a linear tap on one side
+only. That tap would spend the 0.60 % tap-tolerance item and more. The
+−870 ppm/K choice spends 1.42 % on the film and leaves the 0.60 % item for
+slope tolerance alone. The sensitivity is 0.006 % of period error per
+ppm/K of α error at 60 K, so ±0.60 % corresponds to roughly ±100 ppm/K of
+slope error.
+
+The first row is arithmetic from the foundry model. The capacitor row is a
 bound, not foundry data: the foundry leaves the 2.0 fF/µm² maximum blank,
 so it scales the typical 18.8 ppm/K by the 1.5 fF/µm² part's max/typ
 ratio (16.6 / 13.3 = 1.248) to get 23.5 ppm/K. That ratio is an assumption.
-It is bounded by the probe-time period-versus-temperature measurement of
-the real capacitor (a second probe temperature on a sample of dice) and by
-the MIM corner sweep, and the 0.15 % allowance is revisited if either shows
-more. The last two rows are allocations with no margin; they are verified,
-not assumed. If the corner sweep shows more than 2.63 %, do not widen it
-silently. Options
-are a second trim temperature at probe or the ±10 % fallback, each
-needing a decision-record update.
+The 0.15 % allowance holds up to 25 ppm/K at 60 K (0.15 % / 60 K), and
+each additional ppm/K costs 0.006 %. The last two rows are allocations with no
+margin; they are verified, not assumed. If a verification below shows more
+than 2.77 %, do not widen it silently. Options are a second trim
+temperature at probe or the ±10 % fallback, each needing a decision-record
+update.
+
+#### Isolating the capacitor term
+
+The stock MIM corners cannot exercise the assumed limit. The foundry `fast`,
+`typical` and `slow` corners scale the capacitance (0.90 / 1.00 / 1.10) and share one set
+of temperature coefficients. Running the pinned `mim_2p0fF` model at zero DC
+bias, 1 kHz, 20 × 20 µm, 25 °C and 85 °C gave the same
++0.0676 % change at all three corners (`c_tc1` = 1.46e-5, `c_tc2` = −5.55e-8). A
+passing corner sweep says nothing about 23.5 ppm/K. Two independent checks
+replace it:
+
+1. **Coefficient sweep in ngspice.** Run the complete oscillator from a
+   local copy of the model, pinned by hash, with `c_tc1` overridden to
+   0, 14.6 (model), 18.8, 23.5, 30 and 47 ppm/K (2 × the bound), and `c_tc2` held. Everything else is
+   fixed at its post-trim values and the sweep is run at −10 °C and 85 °C.
+   The result is the period change per ppm/K of capacitor coefficient, and
+   the largest `c_tc1` for which the 2.77 % total still holds. The assumption
+   is accepted only if that largest value is at least 23.5 ppm/K.
+2. **Probe characterization on real dice.** A TEST mode (the existing
+   factory function; D-006) switches the charging current to a
+   tester-forced current and the ramp swing to the flat tap, bypassing the
+   R/Vref path. The period is `T = C × ΔV / I + t_d`, where `t_d` is the
+   comparator delay. Measure it at two forced currents (I and 2I)
+   at 25 °C and a second probe temperature (85 °C) on a sample of dice per lot. The
+   two currents separate the `C × ΔV / I` term (capacitor and ΔV tap) from
+   the fixed comparator delay `t_d`. Because the current is forced, the
+   resistor and the sloped tap drop out. The measured capacitor term replaces
+   the 23.5 ppm/K assumption, and the same measurement is made on the
+   watchdog's own capacitor and carried into the D-004 budget. A second
+   probe temperature on a sample is a test-time cost accepted by this
+   decision; it is not run on every die.
+
+Resistor-plus-bias drift is then isolated by running the normal path at the
+same temperatures and subtracting the capacitor and delay terms.
 
 ## Rejected alternatives
 
@@ -231,7 +297,9 @@ For each process/mismatch sample calibrate once at probe conditions.
 Freeze those codes across voltage and temperature. Cross the MOS, resistor
 and MIM corners independently, with the film TCR1 set separately to −1200
 and −800 ppm/K (override the model's temperature coefficient if its corners
-do not span them) at −10 °C and +85 °C, then run Monte Carlo. Report code saturation,
+do not span them; leave TCR2 in) at −10 °C and +85 °C, add the independent
+`c_tc1` sweep above, then run Monte Carlo. Re-derive the sloped-tap α from the
+swept result. Report code saturation,
 decode errors, each period-error contribution and end-to-end time including
 the D-003 release delay. A sweep that re-trims at each temperature cannot
 verify this budget.

@@ -62,7 +62,11 @@ fail the hysteresis requirement even though both thresholds pass alone.
 The 2.65 V falling limit sets the watchdog design floor. From 4.5 V down
 to the actual falling trip the watchdog and release path still operate as
 specified in D-004. Row 3 accuracy applies within the operating rail.
-The 2.95 V recovery maximum leaves 50 mV below the 3.0 V stretch minimum.
+The 2.95 V recovery maximum leaves only 50 mV below the 3.0 V stretch minimum,
+so a 50 mA load step at 3.0 V can re-trigger BOR. Row 10 gives no stretch
+window, so the 3.0 V stretch of row 1 cannot be attempted until a second,
+lower BOR window is added by a decision-record update. It is not
+ratified with the target.
 These are proposed design limits. On recovery the rising trip releases
 BOR. DRV stays inhibited until reset is clear, trim is valid and the lever
 completes the fresh high-then-low re-arm in D-004.

@@ -68,7 +68,14 @@ permitted hold is therefore 240 × (1 − 0.02) × (1 − 0.05) = 223.44 s
 (211.68 s at fallback ±10 % accuracy). The earlier 228 s assumed zero cut
 on every die and is withdrawn. A load that needs more than 223.44 s to
 reach the darkest usable shade fails this qualification and feeds the
-range decision tracked in #39. This evaluates a first batch of unfrozen sandwich bread in the reference appliance.
+range decision tracked in #39. That issue still words its criterion as 228 s.
+The 223.44 s figure here is the corrected one, and #39 has to be updated
+to match before it is answered. The range is that operator decision's to
+make: this record does not extend the maximum and does not claim the load
+has been qualified. No appliance bench has been run, so 240 s stays a
+proposed value until the decision is made and, if it keeps 240 s, the
+reference-load result exists. If the decision extends the range, D-001,
+D-004's watchdog table and the README table are revised together. This evaluates a first batch of unfrozen sandwich bread in the reference appliance.
 
 GearLab measured medium-shade cycles of 2.0–3.3 minutes (120–198 s) in
 its published comparison. Its method describes tests with plain white

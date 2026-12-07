@@ -35,7 +35,7 @@ invariant with a single required value.
 | # | Parameter | Target | Fallback | Stretch | Verification method |
 |---|-----------|--------|----------|---------|---------------------|
 | 1 | Supply voltage | 5 V ± 10 % (4.5 V–5.5 V), external low-voltage supply | 5 V ± 5 % (regulated rail assumed) | 3.0 V–5.5 V single rail | ngspice supply grid via `klt sim`; supply-loss/BOR behaviour in cocotb |
-| 2 | Browning time range | 20 s–240 s in 20 s steps (12 levels), set by one external resistor or potentiometer on RSET (47 kΩ–470 kΩ) | 40 s–180 s in 20 s steps (8 levels), same RSET interface | 10 s–300 s in 10 s steps (30 levels) | RSET decode and count in cocotb. Sweep RSET transfer in ngspice (`klt sim`). Qualify cold-start shade coverage on the D-007 reference load |
+| 2 | Browning time range | 20 s–240 s in 20 s steps (12 levels), set by one external resistor or potentiometer on RSET (47 kΩ–470 kΩ; a potentiometer must hold ±1 % over temperature, D-001) | 40 s–180 s in 20 s steps (8 levels), same RSET interface | 10 s–300 s in 10 s steps (30 levels) | RSET decode and count in cocotb. Sweep RSET transfer in ngspice (`klt sim`). Qualify cold-start shade coverage on the D-007 reference load |
 | 3 | Timing accuracy | ± 5 % of selected time over −10 °C to +85 °C and the target supply range | ± 10 % under the same conditions | ± 2 % | Calibrate once per simulated die, sweep the frozen trim over supply and temperature across MOS, resistor and MIM corners and mismatch in ngspice, then check base time with compensation disabled in cocotb (D-001) |
 | 4 | Temperature compensation | Time shortened from an external NTC (10 kΩ at 25 °C class) with the compensation strength set by one board resistor; reduction is linear in the NTC tap fraction, 0 % at or below 0.30 VDD and 50 % at or above 0.70 VDD, sampled once at start (D-002); compensation never extends the time | Reduction span 0–25 % | Proportional compensation, no quantization | Sweep the D-002 reference divider over 25–75 °C and component and chip corners in ngspice (`klt sim`). Verify the sampled linear law and reference times in cocotb |
 | 5 | Hold-down output | Low-side driver sinking ≥ 50 mA at VOL ≤ 0.6 V across corners, for a holding solenoid or an external transistor; external coil clamp mandatory | ≥ 30 mA sink; external transistor mandatory above that | ≥ 150 mA sink | Driver characterization in ngspice across corners (`klt sim`), including the release transient at DRV against the device's absolute maximum with the clamp modelled; device rating and clamp tolerance in DRC/LVS/EMIR via `klt` |
@@ -66,12 +66,14 @@ invariant with a single required value.
 - **Standby.** Both time bases, RSET excitation and NTC readout are gated
   with the lever up. Row 11 includes supervisor, lever monitor, retention
   and leakage at pin 8. The external divider still draws board current
-  (250 µA at 5 V with two 10 kΩ legs). D-005 gives the test connections.
+  (360 µA at 5 V for the D-002 reference divider; 250 µA with two 10 kΩ legs). Board standby is therefore well above the 100 µA pin figure in row 11, and any datasheet publishes both. D-005 gives the test connections.
 - **Timing accuracy vs. compensation**: rows 3 and 4 are independent budgets
   — row 3 bounds the base time, row 4 may only multiply it downward (never
   extend), so compensation error cannot violate the max-time limit (row 9).
 - **Driver release.** The D-003 load and clamp must keep peak DRV at or
-  below 6.0 V and within the chosen pad and device limits. Row 6 times the
+  below 6.0 V and within the chosen pad and device limits. On the 5.5 V rail
+  top that needs a Schottky-class clamp or a coil rail of at most 5.0 V; a
+  1N4148-class clamp does not fit (D-003). Row 6 times the
   current through the winding, including freewheel decay after switch-off.
   D-004 divides the 50 ms target between input qualification, switch-off
   and discharge.
@@ -88,6 +90,19 @@ invariant with a single required value.
   pin (NTC; the slope resistor shares that pin to GND, D-002) and cancel
   shares LEVER_N (D-004); this is what keeps rows 4 and 6 inside the 8-pin
   target of row 12.
+
+## Evidence status
+
+No row has a bench behind it yet. Every row is an unmeasured target, and ratification does not change that:
+the only recorded run is the harness self-check, one process corner at
+2.97–3.63 V, which is not the 4.5–5.5 V rail. The first benches run on the
+5 V rail. Rows 3, 4, 10 and 11 are statistical and need Monte Carlo as well
+as corners (the gf180-trng precedent). Fallback ±10 % accuracy (row 3) is a
+bound for the design to fall back to, not a shippable claim: it ships only
+if the D-004 watchdog condition holds. Row 1's 4.5–5.5 V is narrower than
+the 3.5–5.5 V of the comparison parts, so this part is not a drop-in on a
+3.5 V board, and the datasheet-to-be states it. Row 1's 3.0 V stretch is
+held out until row 10 has its own BOR window for that rail (D-005).
 
 ## Verification harness mapping
 

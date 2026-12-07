@@ -28,7 +28,8 @@ resistor share a pin budget the 8-pin target (row 12) already fully spends.
 
 Option 2. NTC pin 4: an NTC of the 10 kΩ-at-25 °C class from VDD to pin 4,
 and a board slope resistor from pin 4 to GND. An internal window comparator
-reads the tap. The reference circuit below specifies the thermistor and
+flags the tap as healthy or faulted, and a 7-bit ratiometric converter
+reads its magnitude (below). The reference circuit below specifies the thermistor and
 slope resistor for verification. Row 4 keeps the 0–50 % target cut and
 0–25 % fallback cut. The board selects the slope resistor; the chip
 bounds the cut and makes it monotonic in the tap fraction.
@@ -58,7 +59,8 @@ accuracy), not 240 s.
 
 The divider draws board current even when the chip sleeps. At 5 V with
 10 kΩ in each leg the tap is at half supply and the board draws 250 µA
-through the divider. D-005 measures the chip and divider on separate
+through the divider. The D-002 reference divider below (10 kΩ NTC at 25 °C,
+3.90 kΩ slope) draws 360 µA instead; D-005 uses that figure. D-005 measures the chip and divider on separate
 supply branches.
 
 An open NTC leaves the tap at GND. A shorted NTC pulls it to VDD. Both
@@ -67,6 +69,41 @@ permits a run with zero shortening. During hold, latch zero shortening
 for the rest of that run and use the uncompensated deadline measured
 from its original start. Sensor recovery takes effect at the next start.
 Cancel, BOR, prior release and watchdog expiry all take priority (D-004).
+
+### Reading the tap magnitude
+
+The window comparator (thresholds 0.15 and 0.85 VDD) only says healthy or
+faulted: 0.30, 0.50 and 0.70 VDD all read "in window" yet need 240, 180 and
+120 s, so it cannot set the deadline. The magnitude comes from a converter:
+
+- **Converter.** A 7-bit successive-approximation converter against a
+  resistor ladder from VDD, so the code is `round(128 × f)` and the supply
+  value cancels. It is the same ratiometric digitizer D-001 uses for the RSET
+  tap; no second converter is added to the area inventory (D-006). LSB is
+  0.78 percentage points of VDD.
+- **When.** One conversion after the 10 ms low qualification and the RSET
+  decode, with at least 1 ms of settling for the source impedance
+  (slope resistor in parallel with the NTC, up to 20 kΩ), then
+  latched for the run. A code at the end of the window is clamped
+  by the law above. The window comparator result is latched with it.
+- **Arithmetic.** The reduction is computed from the code in fixed point
+  with at least 12 fractional bits, then applied by `floor` to the count as
+  above, so arithmetic rounding adds less than 0.01 percentage point of cut.
+- **Error budget.** The cut error is `R_max × Δf / (f_hi − f_lo)`, which is
+  1.25 × Δf at target. The ±2 point limit therefore allows Δf = ±1.6
+  percentage points of VDD at target (±3.2 at fallback). Allocate quantization
+  ±0.4 (half an LSB), converter offset and nonlinearity ±0.8, ladder and
+  reference ratio drift ±0.2, and input loading and leakage ±0.2. These
+  are allocations until ngspice measures them.
+
+The test path matches this: the cocotb bench no longer injects a decoded
+fraction at the chip boundary. It drives the tap as a real-valued voltage
+ratio into a behavioural model of the converter, ladder and comparator, so
+the whole voltage-to-count path runs. In ngspice the converter transfer is
+measured at each chip corner, supply and temperature, with the loaded
+divider and input leakage, and the measured code error table is replayed in
+cocotb as that model's corner. The ±2 point limit is checked on the output
+time, not on the code.
 
 ### Reference circuit and temperature span
 
@@ -134,8 +171,8 @@ tolerances. Board standby current at 25 °C for this divider is in D-005.
 
 ## Verification
 
-In cocotb apply exact healthy fractions 0.30, 0.50 and 0.70 at the
-qualified start. For 240 s target and 180 s fallback selections, check
+In cocotb apply tap voltage ratios 0.30, 0.50 and 0.70 as real values
+through the converter model above at the qualified start. For 240 s target and 180 s fallback selections, check
 240/180/120 s and 180/157.5/135 s, respectively, to within one tick. Also
 apply the nominal fractions and tolerance endpoints from the reference
 table, and check the reference target counts from the law using the
@@ -147,6 +184,8 @@ input loading and comparator drift over the supply and chip corner grid.
 Sweep 25–75 °C sensor temperature independently of chip temperature. Check
 both endpoint margins against the measured thresholds, monotonic shortening
 and cut error within ±2 percentage points of selected time at every corner.
+Measure converter transfer (offset, nonlinearity, source-impedance and
+supply sensitivity) and check it against the ±1.6 point allocation.
 Test open and short at both supply limits and across the chip corners.
 In cocotb inject both faults before start and during a shortened run.
 Verify that the full selected time is measured from the original start
