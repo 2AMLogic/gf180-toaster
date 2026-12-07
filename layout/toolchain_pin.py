@@ -315,6 +315,14 @@ def require_commands(
             f"command(s): {', '.join(gate[1])}; refusing to report the pin as "
             f"satisfied\n{_pin_fix(pin)}"
         )
+    unconfirmed = [name for name in want if name not in gate[0]]
+    if unconfirmed:
+        raise ToolchainError(
+            f"{klt} version --require exited 0 but its report's required "
+            f"list ({', '.join(gate[0]) or 'empty'}) does not account for "
+            f"requested command(s): {', '.join(unconfirmed)}; refusing to "
+            f"report the pin as satisfied\n{_pin_fix(pin)}"
+        )
     return report
 
 

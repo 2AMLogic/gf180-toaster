@@ -89,6 +89,12 @@ report = {{
     ],
     "required_commands": {{"required": names, "missing": missing}},
 }}
+if cfg["mode"] == "partial-required":
+    report["required_commands"] = {{
+        "required": [name for name in names if name in cfg["provided"]],
+        "missing": [],
+    }}
+    missing = []
 if cfg["mode"] == "no-required-commands":
     del report["required_commands"]
 if cfg["mode"] == "no-required-list":
@@ -293,6 +299,22 @@ class ToolchainPinTest(unittest.TestCase):
         message = str(ctx.exception)
         self.assertIn("refusing to report the pin as satisfied", message)
         self.assertIn("gen", message)
+        self.assertIn("klt_install = 'klayout-tools==0.10.0'", message)
+
+    def test_exit_0_partial_required_list_refuses_rather_than_passes(self) -> None:
+        """``missing: []`` with a ``required`` list that omits a requested
+        name (or a comma-bearing pin entry) must not pass."""
+        fake = _write_fake_klt(
+            self.fake_dir, ALL_COMMANDS, mode="partial-required"
+        )
+        with self.assertRaises(mod.ToolchainError) as ctx:
+            mod.require_commands(_PIN, ("nosuchverb",), klt=fake)
+        self.assertIn("nosuchverb", str(ctx.exception))
+        pin = {**_PIN, "klt_required_commands": ["drc", "gen,version"]}
+        with self.assertRaises(mod.ToolchainError) as ctx:
+            mod.require_commands(pin, klt=fake)
+        message = str(ctx.exception)
+        self.assertIn("gen,version", message)
         self.assertIn("klt_install = 'klayout-tools==0.10.0'", message)
 
     def test_exit_0_without_required_commands_refuses_rather_than_passes(self) -> None:
