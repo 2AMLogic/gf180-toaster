@@ -109,17 +109,23 @@ trip. Select the 375 s ceiling together with the 300 s stretch range.
 
 #### Basis for the 3.8 % and the fallback gap
 
+The 3.8 % combined allowance is unchanged. Only its split moved: temperature
+2.63 % and supply 1.17 %, so the trip window and the table above stand. The
+split is a D-001 correction, not a relaxation.
+
 The watchdog oscillator uses its own copy of the D-001 sloped-tap bias,
-so its temperature term is the D-001 itemization: 2.5 % over −10…+85 °C
-after a 25 °C trim (film TCR1 spread 1.2 %, MIM 0.1 %, sloped-tap error
-0.6 %, comparator drift 0.6 %). That leaves 1.3 % for supply across 5.5 V
+so its temperature term is the D-001 itemization: 2.63 % over −10…+85 °C
+after a 25 °C trim (film-to-bias ratio 1.28 %, MIM bounded at 0.15 %,
+sloped-tap error 0.6 %, comparator drift 0.6 %). The MIM coefficient is
+bounded by the D-001 assumption (typical 18.8 ppm/K scaled by 1.248), not a
+published maximum. That leaves 1.17 % for supply across 5.5 V
 down to the 2.65 V design floor, a 2:1 span. The sibling gf180-rcosc
 measured −2.07 % / +1.17 % for ±10 % of VDD, about 3.2 % per 20 % of
 rail ([budget](https://github.com/2AMLogic/gf180-rcosc/blob/fbee4fc3/README.md#L92-L95)).
-An unregulated oscillator would exceed 1.3 % several-fold over this
+An unregulated oscillator would exceed 1.17 % several-fold over this
 span, so the oscillator and counter run from a local rail regulated from
 the bandgap core, with its setpoint below 2.65 V minus the regulator's
-dropout so it stays in regulation to the floor. The 1.3 % is the line
+dropout so it stays in regulation to the floor. The 1.17 % is the line
 regulation residual and an unmeasured allocation. The ngspice sweep to
 2.65 V verifies it, together with the logic at that supply.
 

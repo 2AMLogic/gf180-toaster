@@ -69,17 +69,43 @@ Allow a further ±1 % for the board setting including tolerance and
 temperature.
 
 Rref is the same high-poly film as the clock resistor, so its drift is a
-separate decode term. The foundry TCR1 is −1200 / −1000 / −800 ppm/K
-(min/typ/max), so an uncompensated Rref reads low by up to 7.2 % at 85 °C
-(60 K × 1200 ppm/K). The nearest decode boundary below a setting is
-9.9 % for 12 levels, 15.3 % for 8 levels and 3.89 % for 30 levels.
-Uncompensated, the 12-level target spends 1 % + 7.2 % + 1 % + 0.5 %
-hysteresis = 9.7 %, leaving only 0.2 %, and the 8-level fallback has
-ample room. The 30-level stretch does not fit and needs Rref drift
-cancelled; that is a stretch-only decision, not made here. The ngspice
-RSET sweep includes the film TCR1 limits at 85 °C. A wrong level is a
-row 2 failure. Once latched, resistor tolerance contributes zero period
-error.
+separate decode term, and it moves the estimate in a direction that depends
+on temperature. The stored calibration fixes Rref at its 25 °C value. The
+film TCR1 is −1200 / −1000 / −800 ppm/K (min/typ/max), so Rref falls when
+hot and rises when cold. A lower Rref raises the tap, and the estimate
+`Rref_cal × v/(1−v)` becomes `Rset / (Rref(T)/Rref_cal)`: the decoder reads
+**high** when hot and **low** when cold. The ±1 % probe residual and ±1 %
+board allowance are taken in the same direction as the drift:
+
+| Corner | Rref(T) / Rref(25 °C) | Reading / nominal |
+|---|---:|---:|
+| 85 °C (60 K), −1200 ppm/K | 0.928 | 1.01² / 0.928 = **1.0992** (high extreme) |
+| 85 °C, −800 ppm/K | 0.952 | 0.99² / 0.952 = 1.0295 |
+| −10 °C (35 K), −800 ppm/K | 1.028 | 1.01² / 1.028 = 0.9924 |
+| −10 °C, −1200 ppm/K | 1.042 | 0.99² / 1.042 = **0.9406** (low extreme) |
+
+The hot reading stays above nominal and the cold reading below it, so the
+two directions are checked against different edges. The upper edge is
+0.995 × 10^(1/(2(n−1))), the lower edge of the up-switch band. The lower
+edge is 1.005 × 10^(−1/(2(n−1))), the upper edge of the down-switch band.
+Each is the geometric midpoint of adjacent settings moved by the 0.5 %
+hysteresis in the direction that leaves less room.
+
+| Profile (levels) | Upper edge | Hot margin (to 1.0992) | Lower edge | Cold margin (from 0.9406) |
+|---|---:|---:|---:|---:|
+| Target, 12 | 1.1048 | +0.55 pts | 0.9051 | +3.5 pts |
+| Fallback, 8 | 1.1729 | +7.4 pts | 0.8526 | +8.8 pts |
+| Stretch, 30 | 1.0353 | **−6.4 pts** | 0.9659 | **−2.5 pts** |
+
+The 12-level target fits at both ends, with the hot upward transition the
+tighter at 0.55 percentage points. The 8-level fallback has ample room. The
+30-level stretch does not fit and needs Rref drift cancelled; that is a
+stretch-only decision, not made here. An earlier draft of this record
+measured the hot error against the lower boundary, which is the wrong
+direction. The ngspice RSET sweep includes the film TCR1 limits at −10 °C
+and 85 °C and checks the hot upward and cold downward transitions of every
+profile. A wrong level is a row 2 failure. Once latched, resistor tolerance
+contributes zero period error.
 
 ### Clock and time budget
 
@@ -103,13 +129,17 @@ The row 3 test disables shortening and measures from the start of hold.
 | Worst-case contribution to base time, relative to nominal | Target allowance |
 |---|---:|
 | Residual period error at probe, including MIM spread after trim, code step and tester uncertainty | 1.0 % |
-| Period change with temperature at 5 V after trim (capacitor, bias, threshold and comparator delay), itemized below | 2.5 % |
-| Additional period change with supply at **each** temperature, including interactions | 1.0 % |
+| Period change with temperature at 5 V after trim (capacitor, bias, threshold and comparator delay), itemized below | 2.63 % |
+| Additional period change with supply at **each** temperature, including interactions | 0.87 % |
 | Count phase, rounding and output release combined | 0.5 % |
 | **Total absolute allowance** | **5.0 %** |
 
 All allowances use the same nominal-time denominator and add worst case.
 The 0.5 % allowance gives 100 ms even at the shortest 20 s target.
+The temperature item rose from 2.5 % to 2.63 % when its arithmetic was
+corrected (below). The 0.13 % comes out of the supply allowance so the total
+stays 5.0 %. The supply item is an unmeasured allocation, so this is a
+tighter target for the sweep to confirm, not new evidence.
 Calibration is per die at one temperature. The same codes must meet the
 budget at every operating point on that die. These are design allocations
 for the ±5 % target. The ±2 % stretch requires its own end-to-end result.
@@ -117,12 +147,15 @@ for the ±5 % target. The ±2 % stretch requires its own end-to-end result.
 ### Temperature allowance: mechanism and arithmetic
 
 The foundry's high-poly resistor (1 kΩ/□ typ) has TCR1 of −1200 / −1000 /
-−800 ppm/K (min/typ/max). The MIM capacitor has TC1 of +9.9 / +13.3 /
-+16.6 ppm/K ([resistor table](https://github.com/google/gf180mcu-pdk/blob/de3240d7529a6970437ac3344820aaae7839f215/docs/analog/spice/elec_specs/tables_clear/6_Passive_Elements1.csv),
-[MIM table](https://github.com/google/gf180mcu-pdk/blob/de3240d7529a6970437ac3344820aaae7839f215/docs/analog/spice/elec_specs/tables_clear/6_Passive_Elements4.csv)).
+−800 ppm/K (min/typ/max). The selected 2.0 fF/µm² MIM capacitor
+(`mim_2p0fF`) has TC1 of +18.8 ppm/K typical and **no published maximum**
+([resistor table](https://github.com/google/gf180mcu-pdk/blob/de3240d7529a6970437ac3344820aaae7839f215/docs/analog/spice/elec_specs/tables_clear/6_Passive_Elements1.csv),
+[2.0 fF/µm² table](https://github.com/google/gf180mcu-pdk/blob/de3240d7529a6970437ac3344820aaae7839f215/docs/analog/spice/elec_specs/tables_clear/6_Passive_Elements6.csv)).
+The +9.9 / +13.3 / +16.6 ppm/K figures belong to the 1.5 fF/µm² part and
+are not used for the selected one.
 A charging current of Vref/R from a flat reference makes the period
 proportional to R. After a 25 °C trim it then shortens by 6.0 % at 85 °C
-(−7.2 % to −4.8 % across the TCR limits), more than twice the 2.5 %
+(−7.2 % to −4.8 % across the TCR limits), more than twice the 2.63 %
 allowance. The sibling gf180-rcosc accepts this drift (DR-0003, DR-0004,
 +8.8 % / −10.8 % post-trim over −40…+85 °C) and relies on runtime
 discipline against an external time reference. This chip has no such
@@ -138,15 +171,22 @@ gf180-bandgap block; this record does not claim that block's results.
 
 | Temperature item (hot end, 60 K from the 25 °C trim; the −10 °C end spans 35 K) | Basis | Allowance |
 |---|---|---:|
-| Film TCR1 spread about the typical slope | ±200 ppm/K × 60 K | 1.20 % |
-| MIM TC1 | 16.6 ppm/K × 60 K | 0.10 % |
+| Film and sloped bias, as a ratio: at 85 °C the film at the −800 ppm/K corner is 0.952 and the −1000 ppm/K sloped tap is 0.940, so R/Vref changes by 0.952 / 0.940 − 1 = +1.2766 % (−1.2766 % at the −1200 ppm/K corner) | exact ratio, not the linear 200 ppm/K × 60 K | 1.28 % |
+| MIM TC1 | bounded 23.5 ppm/K × 60 K = 0.141 % (typical alone is 18.8 × 60 = 0.113 %) | 0.15 % |
 | Sloped-tap error: slope tolerance and curvature (the foundry table gives no TCR2) | allocation, unmeasured | 0.60 % |
 | Comparator and threshold delay drift | allocation, unmeasured | 0.60 % |
-| **Total** | | **2.50 %** |
+| **Total** | | **2.63 %** |
 
-The first two rows are arithmetic from foundry data. The last two are
-allocations with no margin; they are verified, not assumed. If the
-corner sweep shows more than 2.5 %, do not widen it silently. Options
+The first row is arithmetic from foundry data. The capacitor row is a
+bound, not foundry data: the foundry leaves the 2.0 fF/µm² maximum blank,
+so it scales the typical 18.8 ppm/K by the 1.5 fF/µm² part's max/typ
+ratio (16.6 / 13.3 = 1.248) to get 23.5 ppm/K. That ratio is an assumption.
+It is bounded by the probe-time period-versus-temperature measurement of
+the real capacitor (a second probe temperature on a sample of dice) and by
+the MIM corner sweep, and the 0.15 % allowance is revisited if either shows
+more. The last two rows are allocations with no margin; they are verified,
+not assumed. If the corner sweep shows more than 2.63 %, do not widen it
+silently. Options
 are a second trim temperature at probe or the ±10 % fallback, each
 needing a decision-record update.
 
