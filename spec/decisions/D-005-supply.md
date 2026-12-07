@@ -62,6 +62,22 @@ rising recovery trip of 2.85–2.95 V (nominal 2.90 V). Both intervals are
 inclusive. On each die at each test condition, rising trip minus falling
 trip must be at least 150 mV. For example, 2.75 V falling and 2.85 V rising
 fail the hysteresis requirement even though both thresholds pass alone.
+For a falling trip `F`, the same sample's hysteresis must land in
+`[max(0.150 V, 2.85 V − F), 2.95 V − F]`. This is 200–300 mV at
+2.65 V and 150–200 mV at 2.75 V. For example, 248 mV hysteresis allows
+a falling trip no higher than 2.702 V.
+
+Row 10's numerical limits are conditional on joint corner and Monte Carlo
+qualification. The design must pass both trip windows and per-die
+hysteresis on each sample. The sibling gf180-temp-por's rate-corrected
+post-layout sweep found 169–216 mV across its own grid, broad enough that
+some of that spread would miss the joint window here at 2.75 V falling.
+If any sample fails, budget the reference, comparator offset and
+hysteresis-feedback errors, trim the falling trip
+and the hysteresis against the joint window, and rerun the campaign.
+If trim cannot meet all three limits, return to this decision record
+before adopting the window. Any change to the falling floor also requires
+requalification of the D-004 watchdog and release path.
 The 2.65 V falling limit sets the watchdog design floor. From 4.5 V down
 to the actual falling trip the watchdog and release path still operate as
 specified in D-004. Row 3 accuracy applies within the operating rail.
@@ -78,9 +94,11 @@ asserted by a dip the monitor did not resolve, and that a dip which does
 trip leaves the release latched. The envelope values are adopted from the
 same-PDK sibling gf180-temp-por's ratified brownout clauses as a starting
 point; the ramp-rate and dwell sweeps below measure this design and may
-move them by a decision-record update, never silently. Spurious asserts
-above the rising trip are counted in the Monte Carlo campaign and must be
-zero.
+move them by a decision-record update, never silently. The sibling
+documents dip-shaped threshold violations outside its monotonic-ramp
+evidence. Its data cannot qualify this design. Require zero spurious
+asserts above the rising trip in our Monte Carlo campaign, including dip
+and recovery trajectories.
 These are proposed design limits. On recovery the rising trip releases
 BOR. DRV stays inhibited until reset is clear, trim is valid and the lever
 completes the fresh high-then-low re-arm in D-004.
@@ -115,6 +133,9 @@ completes the fresh high-then-low re-arm in D-004.
   supply choice. The degraded-band watchdog requires separate qualification.
   [7-track 5 V library](https://github.com/google/globalfoundries-pdk-libs-gf180mcu_fd_sc_mcu7t5v0/tree/43beb45e4d323a76239de436db2df6732e9a689b/liberty)
   (accessed 2026-12-07).
+- [gf180-temp-por ratified brownout and hysteresis rows](https://github.com/2AMLogic/gf180-temp-por/blob/eab1664/spec/target-spec.md#por-brownout)
+  (accessed 2026-12-07). The rate-corrected hysteresis results and the
+  dip-shaped exception refer to that circuit and its ramp conditions.
 
 ## Verification
 
@@ -126,8 +147,9 @@ rates from below to above 2.30 mV/µs and dip dwell from below to above 30 µs, 
 and their difference for each sample, and enforce all three limits above.
 Row 10 (both BOR trips and per-die hysteresis) and row 11 (pin IDD on the
 standby test grid) are statistical: run a Monte Carlo campaign with
-mismatch, in addition to the corner grid, and report the trip, hysteresis
-and IDD distributions against the row limits.
+mismatch in addition to the corner grid. Report paired BOR trips and
+their hysteresis against the joint window, flagging any failing sample.
+Report pin IDD separately against the row 11 limits.
 With the main clock stopped, check that falling BOR commands DRV off.
 In cocotb drive the measured reset events for a BOR dip and complete power
 loss. Keep the lever low through supply recovery and trim reload, verify

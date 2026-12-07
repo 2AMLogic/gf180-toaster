@@ -72,23 +72,23 @@ convenience, not by the incumbent's example.
 
 ## Core area (row 13)
 
-Row 13 keeps the pre-ratification budgets: ≤ 0.25 mm² target, ≤ 0.50 mm²
-fallback (2×), ≤ 0.10 mm² stretch (0.4×). No bottom-up estimate exists yet,
-so they are a cost proxy for the 8-pin cost class, not derived values.
-The contributors the decision records add are two oscillators with MIM
-capacitors and two eFuse code fields (D-001, D-004), 22-bit and 19-bit
-counters, one shared 10-bit ratiometric converter for RSET and NTC
-(D-001, D-002), the NTC window comparator, a 6 V low-side driver sized
-for ≥ 50 mA (D-003) and the POR/BOR supervisor (D-005).
+Hold out all three row 13 budgets pending a bottom-up floorplan estimate:
+≤ 0.25 mm² target, ≤ 0.50 mm² fallback and ≤ 0.10 mm² stretch. They are
+planning figures for the 8-pin cost class. The estimate must account for
+two oscillators with MIM capacitors and two eFuse code fields (D-001,
+D-004), 22-bit and 19-bit counters, one shared 10-bit ratiometric converter
+for RSET and NTC (D-001, D-002), the NTC window comparator, a 6 V low-side
+driver sized for ≥ 50 mA (D-003), the POR/BOR supervisor (D-005), routing
+and whitespace.
 
 "Core" is the bounding rectangle of all placed logic, analog blocks, eFuse
 macros, driver devices and fill inside the pad ring, as reported by the
 post-place-and-route `klt` area report. It excludes bondpads, the pad ring
 and the seal ring, and includes unused whitespace. A bottom-up estimate
-from the first block floorplans is due before layout. If it exceeds the
-fallback, row 13 returns here as a decision update; it is never relaxed
-silently. Market review treats area as outside its scope; engineering
-review owns it.
+from the first block floorplans is due before layout. Record that estimate
+and the supported planning figures in a decision update for engineering
+review before adopting row 13. Confirm any adopted bound against the
+post-place-and-route area report.
 
 ## Rejected alternatives
 

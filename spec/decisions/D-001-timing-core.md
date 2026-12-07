@@ -245,9 +245,10 @@ block's results.
 | Temperature item (hot end 60 K from the 25 °C trim; the −10 °C end spans −35 K) | Basis | Allowance |
 |---|---|---:|
 | Film and sloped bias, as a ratio R(T)/R25 over 1 + α(T−25), with TCR1 at its limits and TCR2 = +2.51e-6 /K². Hot: tap 0.9478, film 0.937036–0.961036, so −1.14 % to +1.40 %. Cold: tap 1.03045, film 1.031075–1.045075, so +0.06 % to +1.42 % | exact ratio, not a linear ppm/K × K product | 1.42 % |
-| MIM TC1 | bounded 23.5 ppm/K × 60 K = 0.141 % (typical alone is 18.8 × 60 = 0.113 %); the pinned model's own coefficient is 14.6 ppm/K | 0.15 % |
+| High-poly terminal resistance | At 25 °C the two terminal resistances total ≤ 0.20 % of the full resistance. With the pinned terminal TC1 and the film corners this adds under 0.10 % to the ratio | 0.10 % |
+| MIM TC1 | Stress the selected capacitor at 37.6 ppm/K. Its linear term contributes 0.226 % over 60 K (typical 18.8 ppm/K contributes 0.113 %) | 0.23 % |
 | Sloped-tap error: slope tolerance (the film curvature is itemized in row 1, not here) | allocation, unmeasured | 0.60 % |
-| Change in ramp swing and switching delay | allocation for their combined effect on period, unmeasured | 0.60 % |
+| Change in ramp swing and switching delay | allocation for their combined effect on period, unmeasured | 0.42 % |
 | **Total** | | **2.77 %** |
 
 For comparison, a linear tap with α = −1000 ppm/K (the earlier choice) gives
@@ -259,16 +260,29 @@ slope tolerance alone. The sensitivity is 0.006 % of period error per
 ppm/K of α error at 60 K, so ±0.60 % corresponds to roughly ±100 ppm/K of
 slope error.
 
-The first row is arithmetic from the foundry model. The capacitor row is a
-bound, not foundry data: the foundry leaves the 2.0 fF/µm² maximum blank,
-so it scales the typical 18.8 ppm/K by the 1.5 fF/µm² part's max/typ
-ratio (16.6 / 13.3 = 1.248) to get 23.5 ppm/K. That ratio is an assumption.
-The 0.15 % allowance holds up to 25 ppm/K at 60 K (0.15 % / 60 K), and
-each additional ppm/K costs 0.006 %. The last two rows are allocations with no
-margin; they are verified, not assumed. If a verification below shows more
-than 2.77 %, do not widen it silently. Options are a second trim
-temperature at probe or the ±10 % fallback, each needing a decision-record
-update.
+The pinned high-poly model gives the terminal resistor a TC1 of
+−7920 ppm/K. At 85 °C its nominal resistance ratio is 0.5248, against
+0.937036–0.961036 for the film. At the 0.20 % terminal fraction limit,
+the worst extra ratio error is about 0.092 % after dividing by the sloped
+tap. The −10 °C endpoint contributes less than 0.05 %. Size the
+clock-bias and RSET reference resistors to meet that fraction at every
+calibration corner. Verify the full model with both terminals and fit
+`α` again against the combined film and terminal ratio. The section's
+0.10 % allowance also fits within both 12-level decoder margins.
+[Pinned high-poly model](https://github.com/google/globalfoundries-pdk-libs-gf180mcu_fd_pr/blob/9f992d5a9186d1f7820c58f039c484ad35b2edea/models/ngspice/sm141064.ngspice)
+
+The 2.0 fF/µm² capacitor has no published TC1 maximum. A 2× stress factor
+on its 18.8 ppm/K typical value covers the ratio of the 1.0 fF/µm²
+flavour's published 20 ppm/K maximum to its 10 ppm/K typical. Use
+37.6 ppm/K as a sensitivity requirement and wafer probe to bound the
+selected capacitor on silicon.
+[1.0 fF/µm² table](https://github.com/google/gf180mcu-pdk/blob/de3240d7529a6970437ac3344820aaae7839f215/docs/analog/spice/elec_specs/tables_clear/6_Passive_Elements5.csv)
+
+The capacitor and terminal allowances leave 0.42 % for swing and delay.
+The total stays at 2.77 %. If the tests below exceed any allowance,
+revisit the allocation or the circuit by decision record before claiming
+±5 %. Options include a second trim temperature at probe or the ±10 %
+fallback, subject to D-004's watchdog conditions.
 
 #### Isolating the capacitor term
 
@@ -277,16 +291,16 @@ The stock MIM corners cannot exercise the assumed limit. The foundry `fast`,
 of temperature coefficients. Running the pinned `mim_2p0fF` model at zero DC
 bias, 1 kHz, 20 × 20 µm, 25 °C and 85 °C gave the same
 +0.0676 % change at all three corners (`c_tc1` = 1.46e-5, `c_tc2` = −5.55e-8). A
-passing corner sweep says nothing about 23.5 ppm/K. Two independent checks
-replace it:
+stock corner sweep exercises capacitance spread with a single TC1.
+Two independent checks cover the stress requirement:
 
 1. **Coefficient sweep in ngspice.** Run the complete oscillator from a
    local copy of the model, pinned by hash, with `c_tc1` overridden to
-   0, 14.6 (model), 18.8, 23.5, 30 and 47 ppm/K (2 × the bound), and `c_tc2` held. Everything else is
-   fixed at its post-trim values and the sweep is run at −10 °C and 85 °C.
-   The result is the period change per ppm/K of capacitor coefficient, and
-   the largest `c_tc1` for which the 2.77 % total still holds. The assumption
-   is accepted only if that largest value is at least 23.5 ppm/K.
+   0, 14.6 (model), 18.8, 25, 37.6 and 47 ppm/K, with `c_tc2` held.
+   Freeze the 25 °C trim and sweep −10 °C and 85 °C with the full resistor
+   terminal model and the allocated slope, swing and delay errors.
+   Require total temperature drift ≤ 2.77 % through 37.6 ppm/K, including
+   that point. Record the response at 47 ppm/K as sensitivity data.
 2. **Wafer-probe measurement on each clock.** On a sample of dice per lot,
    trim once at 5 V and 25 °C. Use TEST (D-006) to select the main clock,
    then the watchdog. At 5 V, repeat at 25, −10 and 85 °C with the same
@@ -303,7 +317,8 @@ replace it:
    cannot change the integration interval at a given ramp slope.
    For each die, clock and current, require
    `|C(T)/C(25 °C) − 1|` plus its measurement uncertainty to be at most
-   0.150 % at 85 °C and 0.0875 % at −10 °C (25 ppm/K over each interval).
+   0.23 % at 85 °C and 0.14 % at −10 °C. The cold limit includes the
+   pinned quadratic term at 37.6 ppm/K.
 
    For the swing and delay allocation, record the voltage at ramp start
    and at the comparator input crossing. Time the rest of the cycle from
@@ -315,7 +330,7 @@ replace it:
    trace divided by the forced current, plus its measured delay and reset
    time. This holds capacitance fixed while allowing swing and delay to vary.
    At nominal current the absolute change from the 25 °C result plus
-   uncertainty must fit 0.60 % of the clock's nominal period. Record the
+   uncertainty must fit 0.42 % of the clock's nominal period. Record the
    doubled-current result separately. Finally restore the normal bias and
    verify the 2.77 % total period-change limit with the trim frozen.
 

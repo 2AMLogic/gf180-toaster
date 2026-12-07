@@ -82,15 +82,20 @@ Safety invariants, one per pre-ratification gap:
   low, cycle VDD 5 V → 0 V → 5 V; DRV stays off after calibration reloads
   and the 10 ms low qualifies, and energizes only after the lever is
   released for 5 ms and pressed again (low for 10 ms with valid RSET). An
-  open or shorted NTC permits that start at the full selected time. The
-  comparison part states the same property for its relay: "Power on reset
+  open NTC starts at the selected time. A shorted NTC starts at maximum
+  cut, the same as hot over-range (D-002). The comparison part also keeps
+  its output off at power-on: "Power on reset
   circuit ... will reset all the logic circuit and the timer; it will clear
   all output pins when power on."
-- **NTC fault (row 8):** an open or short before start or during hold
-  disables compensation for the rest of that run. Set the deadline to
-  the original start plus the selected time. Elapsed time keeps counting
-  and the watchdog keeps its original deadline. A fault after release
-  cannot reassert hold. Re-evaluate the sensor at the next valid start.
+- **NTC fault (row 8):** a low-side open sets the deadline to the original
+  start plus the selected time unless a high-side event has latched. A
+  high-side event, from a short or a hot tap above the upper trip, latches
+  maximum cut. Use the earlier of the current deadline and the maximum-cut
+  deadline measured from the original start. If it has already elapsed,
+  release immediately. The watchdog keeps its original deadline.
+  Recovery and a later open cannot undo maximum cut in that run. A sensor
+  event after release cannot reassert hold. Re-evaluate at the next valid
+  start (D-002).
 - **Reference loss (row 9):** the watchdog's bias and regulated local rail
   come from the same bandgap core as the main clock, so the oscillator is
   independent of the main counter and clock but **not** of that core. The core
@@ -181,12 +186,13 @@ earliest-trip and longest-normal-hold figures in the table depend only on the
 The watchdog oscillator uses its own copy of the D-001 sloped-tap bias,
 so its temperature term is the D-001 itemization: 2.77 % over −10…+85 °C
 after a 25 °C trim (film-to-bias ratio 1.42 % with the film's quadratic
-coefficient included, MIM bounded at 0.15 %, sloped-tap error 0.6 %,
-ramp swing and switching delay together 0.6 %). Run D-001's independent
-`c_tc1` sweep on the watchdog. At wafer probe select the watchdog's own
-capacitor and measure charge between the same two ramp voltages at each
+coefficient included, resistor terminals 0.10 %, MIM 0.23 %, sloped-tap
+error 0.60 %, ramp swing and switching delay 0.42 %). Apply the same
+terminal sizing requirement and run D-001's independent `c_tc1` sweep
+through the 37.6 ppm/K stress point on the watchdog. At wafer probe
+select its capacitor and measure charge between the same two ramp voltages at each
 temperature, at both forced currents. Relative to 25 °C, the drift magnitude
-including uncertainty must fit 0.150 % at 85 °C and 0.0875 % at −10 °C.
+including uncertainty must fit 0.23 % at 85 °C and 0.14 % at −10 °C.
 Apply D-001's swing and delay check using the watchdog's waveforms and
 nominal period. Restore its normal bias and verify the 2.77 % total on
 this clock with its own trim frozen. That leaves 1.03 % for supply across 5.5 V
@@ -245,9 +251,11 @@ In cocotb cover power-up with the lever low and NTC valid/open/short
 BOR dip and a full supply loss with the lever held down throughout (row
 10: DRV stays off after recovery and calibration reload, and starts only
 after the re-arm),
-faults and recovery during and after a shortened run, lever bounce around
-both dwell times, and cancel with a stalled main clock. Combine the
-worst logic delay with the D-003 ngspice winding-current waveform. Corrupt
+open, short and hot over-range during and after a shortened run, including
+a high-side event after the maximum-cut deadline and a later open.
+Exercise lever bounce around both dwell times and cancel with a stalled
+main clock. Combine the worst logic delay with the D-003 ngspice
+winding-current waveform. Corrupt
 and stall the main counter at both ends of the watchdog window. In ngspice
 sweep the independent oscillator with fixed per-die trim over MOS, resistor
 and MIM corners, temperature and mismatch. Use each sample’s measured

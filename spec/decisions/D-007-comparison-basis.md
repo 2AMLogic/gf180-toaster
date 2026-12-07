@@ -23,10 +23,10 @@ document 12-03-0003 (PT0271-2, 2012-03-28), lead-free DIP-8:
 | Aspect | PT8A2514A (published) | gf180-toaster (this spec) |
 |--------|------------------------|---------------------------|
 | User interface | Button-driven: Defrost / Reheat / Bagel keys, key-scan circuit | Knob (RSET resistor) + mechanical lever latch |
-| Load switch | Relay through an external 8050 NPN with a 1N4148 clamp; pins ≤ 20 mA absolute-maximum, LED-drive class | On-chip low-side driver, ≥ 50 mA at VOL ≤ 0.6 V (stretch ≥ 150 mA). D-003 requires an external clamp, ≤ 6.0 V peak at DRV and a coil L/R ≤ 1 ms |
+| Load switch | Relay through an external 8050 NPN with a 1N4148 clamp; pins ≤ 20 mA absolute-maximum, LED-drive class | On-chip low-side driver, ≥ 50 mA at VOL ≤ 0.6 V (≥ 150 mA stretch held out). D-003 requires a Schottky-class clamp on the 5.5 V coil rail or a coil rail capped at 4.85 V with a silicon clamp, ≤ 6.0 V peak at DRV and coil L/R ≤ 1 ms |
 | Time setting | External R/C oscillator (RX, CX pins), ≈ 8.192 kHz at 47 kΩ / 3.3 nF, adjustable 30 s–10 min | One external resistor (RSET), internal capacitor; 20–240 s in 20 s steps |
 | Accuracy | 7808–8576 Hz about 8192 Hz gives −4.48 % to +4.92 % elapsed time for fixed count at 5 V, 47 kΩ / 3.3 nF and 0–85 °C | Proposed ± 5 % base elapsed time over −10 °C to +85 °C and 4.5–5.5 V |
-| Temperature input | External NTC in the application circuit's resistor network (NTC1, R11 = 27 kΩ); effect documented at circuit level only | Proposed linear 0–50 % reduction from the tap. The D-002 reference divider gives 240 s at 25 °C and 120 s at 75 °C for a 240 s selection. A sensor open or short restores the original deadline |
+| Temperature input | External NTC in the application circuit's resistor network (NTC1, R11 = 27 kΩ); effect documented at circuit level only | Proposed linear 0–50 % reduction from the tap. The D-002 reference divider gives 240 s at 25 °C and 120 s at 75 °C for a 240 s selection. An open restores the selected deadline unless a high-side event has latched maximum cut. Short and hot over-range both latch maximum cut |
 | Safety | POR clears outputs. SW3 cancels and oscillator loss disables the relay. The datasheet gives no timed residual-current bound, independent hold ceiling or falling BOR limit | Proposed ≤ 50 ms cancel to winding current ≤ 0.10 mA, ≤ 300 s hold through timer faults, and bounded BOR with a fresh lever re-arm (D-004, D-005) |
 | Supply | 3.5–5.5 V, ICC ≤ 500 µA running with unloaded outputs | Board rail at pin 8 must stay within 4.5–5.5 V during hold. Standby pin IDD is ≤ 100 µA. At 5 V the reference divider adds nominally 360 µA at 25 °C (D-005). |
 | Modes | Defrost / Reheat / Bagel | None — excluded until the basic timer, temperature input and hold-down driver are verified (CLAUDE.md) |
@@ -41,8 +41,8 @@ cancel-to-coil-current time, fresh-lever requirement or independent timeout.
 The comparison is therefore of functions. The GF180 bounds are bounds this
 part sets for itself, and the datasheet leaves the peer's values unstated.
 For the NTC open/short disposition and the brownout thresholds and re-arm
-(rows 8 and 10), no public toaster-IC datasheet or review states a
-comparable behaviour, so there is no peer figure to compare. The proposed
+(rows 8 and 10), the cited Diodes datasheets give no comparable
+specification. The proposed
 behaviour is published as a design choice, with no implied advantage
 until the harness measures it.
 
@@ -51,13 +51,33 @@ until the harness measures it.
 TO-94 and SOT23-5 packages. Cited as the family's low-pin-count anchor for
 the 6-pin stretch (D-006).
 
+**PT8A2511** — Diodes document 43094 Rev 3-4. The manufacturer marks the
+part discontinued. Its 8-pin DIP application uses a 3.9 V controller
+rail, below our 4.5 V minimum. The electrical table lists 100 µA maximum
+supply current at 4.0 V with outputs floating. That condition differs
+from our lever-up pin IDD measurement. A 100 µA standby target is no
+basis for claiming a current advantage.
+
+**Active discrete implementation** — TI's MSPM0C1104 is available in an
+8-pin package and provides a 12-bit ADC for external taps and firmware
+timing. Its 1.62–3.6 V rail needs regulation on a 5 V board. The implementation
+also needs an external low-side switch and clamp. TI's active TPL5010
+is a timer/watchdog component for such a design: 1.8–5.5 V and 35 nA
+typical at 2.5 V. Those are component values for the companion timer.
+Compare the implemented controller's total board current and release
+behaviour with the corresponding complete gf180-toaster board.
+
 ## What this comparison establishes
 
 - The category, the 8-pin cost class and the ~5 V rail are commercial
   reality, not aspirations (PT8A2514A).
-- The incumbent's load-switch path is external-transistor based; an on-chip
-  ≥ 50 mA low-side sink is the differentiator row 5 claims — and the PDK's
-  6 V device class is what makes it claimable (D-003).
+- The incumbent uses an external transistor and a silicon diode. Row 5
+  targets direct 50 mA drive. The board still needs the lower-drop clamp
+  or separately bounded coil rail in D-003. Include those components
+  when comparing BOMs.
+- At 5 V and 25 °C the 100 µA pin target plus the reference divider is
+  about 460 µA before other board loads. Running IDD has no budget in
+  this specification. Quote its eventual result separately from standby.
 - Both peer datasheets give the same oscillator band at 5 V with 47 kΩ /
   3.3 nF over 0–85 °C. At fixed count, `t/t_nom − 1 = 8192/f − 1`.
   The high frequency gives −4.48 % elapsed time and the low frequency
@@ -83,8 +103,12 @@ permitted hold is therefore 240 × (1 − 0.02) × (1 − 0.05) = 223.44 s
 (211.68 s at fallback ±10 % accuracy). The earlier 228 s assumed zero cut
 on every die and is withdrawn. A load that needs more than 223.44 s to
 reach the darkest usable shade fails this qualification and feeds the
-range decision. No appliance bench has been run. The 240 s maximum stays
-proposed pending the operator's decision and, if the operator keeps
+range decision. At the 180 s fallback maximum the corresponding lower bound is 167.58 s
+with ±5 % base accuracy (158.76 s with ±10 %). The fallback covers only
+loads reaching the darkest usable shade by the applicable bound.
+No appliance bench has been run. The 240 s maximum and its associated
+300 s watchdog profile stay proposed pending the operator's decision
+and, if the operator keeps
 240 s, the reference-load results. If the decision extends the range,
 revise the D-001 setting map, D-004 watchdog limits and both target tables
 together. [Operator decision #39](https://github.com/2AMLogic/gf180-toaster/issues/39)
@@ -108,6 +132,11 @@ verification together.
 - PT8A2515 datasheet — Diodes Inc.,
   <https://www.diodes.com/assets/Datasheets/PT8A2515.pdf> (accessed
   2026-12-07).
+- Diodes [PT8A2511 datasheet](https://www.diodes.com/assets/Datasheets/PT8A2511.pdf),
+  document 43094 Rev 3-4 (accessed 2026-12-07).
+- TI [MSPM0C1104 datasheet and part status](https://www.ti.com/product/MSPM0C1104)
+  and [TPL5010 datasheet and part status](https://www.ti.com/product/TPL5010)
+  (accessed 2026-12-07).
 - GearLab original toaster measurements ([medium-shade time chart](https://www.techgearlab.com/topics/kitchen/best-toaster)
   and [test method](https://www.techgearlab.com/topics/kitchen/best-toaster/how-we-test),
   accessed 2026-12-07).
