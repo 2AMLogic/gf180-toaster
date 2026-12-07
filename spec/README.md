@@ -86,6 +86,13 @@ invariant with a single required value.
   from start, after a valid slow 252 s run and allowing physical release
   by 294.10 s. D-004 gives the fallback and stretch windows and the tests
   for a sag, dwell and recovery above BOR.
+- **Fallback strap vs. rows 6 and 11**: with the row-12 fallback strap fitted
+  (TEST strapped to LEVER_N, D-004, D-006), rows 6 and 11 are held to their
+  fallback bounds, not the targets in their target column: row 6 releases
+  within the D-004 fallback profile (switch off ≤ 10 ms, winding ≤ 0.10 mA
+  within 100 ms), and row 11 to the D-005 fallback standby limit (≤ 250 µA).
+  The strapped run is measured as the row's verification method says; the
+  fallback bound is not a relaxation of the unstrapped target.
 - **Pin budget vs. compensation and cancel**: compensation needs exactly one
   pin (NTC; the slope resistor shares that pin to GND, D-002) and cancel
   shares LEVER_N (D-004); this is what keeps rows 4 and 6 inside the 8-pin
