@@ -104,16 +104,26 @@ Safety invariants, one per pre-ratification gap:
   resistor-ratio divider, so the bandgap cannot be both the thing watched and
   the yardstick. Its trip levels are therefore ratiometric to VDD and are
   swept against the 4.5–5.5 V range and down to the 2.65 V floor in
-  verification. Exclusion, stated for row 9: slow drift of the core that stays
-  inside the monitor window moves the watchdog and main clock together and is
-  not detected; the ceiling then carries the full row 3 / D-004 timing error,
-  not an independent one. Row 9's ceiling is a bound on counter and clock
-  failure, not on bandgap drift. The hold then stays
-  released until a fresh re-arm. A reference failure therefore releases the coil
-  instead of holding it with no ceiling. cocotb injects a power-good loss
-  at every point of a run (before start, early, past the earliest watchdog
-  trip) and ngspice sweeps the monitor's trip levels over corners to check
-  that it trips before the clock errors exceed the table above.
+  verification. Each side of the monitor window has its own ceiling and
+  action. **Outside the window** (core output or local rail beyond a
+  power-good level): the driver is commanded off through the release path and
+  zero coil current is reached within the row 6 cancel bound plus the D-003
+  decay time; the hold stays released until a fresh re-arm. **Inside the
+  window**: no release and no power-good event exists. Drift of the core there
+  moves the watchdog and main clock together and is not detected, so the
+  ceiling carries the full row 3 / D-004 timing error, not an independent one.
+  Row 9's ceiling is a bound on counter and clock failure, not on bandgap
+  drift. A reference failure that leaves the window therefore releases the
+  coil instead of holding it with no ceiling. Verification: cocotb injects a
+  power-good loss at every point of a run (before start, early, past the
+  earliest watchdog trip) and passes only if the driver is off within the
+  bound above and stays off. ngspice drifts the core to each monitor window
+  edge over corners, with the monitor's trip levels swept. Pass criterion
+  outside the window: release within the bound above. Pass criterion at the
+  window edge, inside it: the clock error there is no more than the 5 %
+  watchdog budget, so earliest inhibit and latest release stay inside the
+  table below. If the edge error is larger, the window is narrowed by a
+  decision-record update.
 - **Max-time limit (row 9):** any hold ends by 1.25 × the maximum settable
   time — 300 s at the target range — regardless of timing-core state,
   including a stalled clock or corrupted count. Arm a separate relaxation
@@ -122,9 +132,14 @@ Safety invariants, one per pre-ratification gap:
   time. RSET, the main clock, counter writes and NTC events cannot reload
   or gate the watchdog. The comparison part ships an analogous
   monitor ("Relay output disable without external oscillator").
-- **Supply loss (row 10):** hold released at the falling BOR trip. D-005
-  requires 2.65–2.75 V falling, 2.85–2.95 V rising and ≥ 150 mV hysteresis
-  per die. The released state persists until a valid start. With the supply gone the low-side driver is off and the coil
+- **Supply loss (row 10):** hold released when BOR asserts. D-005 requires
+  2.65–2.75 V falling, 2.85–2.95 V rising and ≥ 150 mV hysteresis per die,
+  and guarantees assertion only for a fall at ≤ 2.30 mV/µs that stays below
+  the falling trip for ≥ 30 µs (a qualifying dip). The raw voltage crossing is
+  not the requirement: a shorter or faster dip the monitor does not resolve
+  is unrecognized, asserts nothing, leaves state unchanged, and DRV is never
+  asserted by it. A qualifying dip releases immediately and latches the
+  release. The released state persists until a valid start. With the supply gone the low-side driver is off and the coil
   de-energizes — release is the unpowered state, not an active drive.
   Whether VDD dips below BOR and recovers with state preserved or is lost
   entirely, the hold stays released through recovery and the next start
@@ -198,8 +213,8 @@ least 10 %; otherwise the fallback accuracy tightens to it. At the stretch, 315 
 under the same condition.
 In the degraded band below 4.5 V the main timer may miss its accuracy
 target. The watchdog must still meet both limits as VDD sags, dwells or
-recovers above BOR. A crossing below BOR releases the hold immediately
-through the supply-loss path. Recovery alone cannot restart that hold.
+recovers above BOR. A qualifying dip (D-005 envelope) below BOR releases the hold immediately
+through the supply-loss path; a short or fast dip outside the envelope is not guaranteed to. Recovery alone cannot restart that hold.
 
 ## Rejected alternatives
 
@@ -240,6 +255,9 @@ falling trip from the D-005 sweep. Exercise VDD sags, dwells just above
 that trip and recovery without crossing it, then check earliest inhibit
 and latest coil release. Include the 2.65 V design floor when qualifying
 the watchdog path independently of BOR. With BOR connected, exercise a
-crossing below the falling trip and recovery past the corresponding rising
-trip. Check that BOR releases the hold and that a fresh lever high then
-low is required to re-arm.
+qualifying dip (2 mV/µs fall, 30 µs below the falling trip) and recovery past
+the corresponding rising trip: pass only if BOR releases the hold and a fresh
+lever high then low is required to re-arm. Also exercise a 10 µs dip at
+2 mV/µs: pass if either BOR asserts and latches the release, or it does not
+assert and the hold and all state are unchanged. DRV must not be newly
+asserted in either case.

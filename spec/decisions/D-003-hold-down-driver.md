@@ -72,9 +72,13 @@ VDD-referenced clamp or ESD diode; its pad protection returns to GND only,
 so the freewheel excursion above VDD, which with `Vcoil ≤ VDD` is at most
 the clamp Vf (max) plus overshoot, does not conduct into the supply. The
 worst cases the two permitted clamp options allow are 0.35 V + 0.15 V =
-0.50 V above VDD (coil on VDD, Schottky-class clamp) and 1.00 V above VDD
-(separate rail of at most 5.0 V, 1N4148-class clamp, VDD at least 5.0 V).
-The release sweep qualifies at the 1.00 V level. That is a design
+0.50 V above VDD (coil on VDD, Schottky-class clamp) and 1.15 V above VDD
+(separate rail with `Vcoil ≤ VDD`, 1N4148-class clamp at 1.0 V, 0.15 V wiring
+overshoot). The 1.15 V case applies at any VDD, including 4.5 V, where
+`Vcoil = VDD = 4.5 V` gives a 5.65 V pin peak; no minimum VDD is assumed for
+the separate-rail option beyond `Vcoil ≤ VDD` and the 6.0 V peak limit. The
+release sweep qualifies at the 1.15 V level, at VDD = 4.5 V and at 5.5 V, and
+also at the 0.50 V level. That is a design
 requirement, confirmed in the release-transient sweep by recording
 the current into VDD with DRV above VDD (Verification). Such a path would
 also corrupt rows 10 and 11, since a BOR event or an IDD reading on release
@@ -147,7 +151,8 @@ current vs. VOL, gate-drive level, temperature. Release-transient check:
 record peak V(DRV) and winding current with coil, diode, wiring
 parasitics and off leakage modelled. Sweep load corners including the
 largest time constant and maximum initial current, with VDD at its minimum
-and DRV above it; the pass criterion is no measurable current into VDD
+(4.5 V) and DRV 0.50 V and 1.15 V above it (including wiring overshoot); the
+pass criterion is no measurable current into VDD
 through DRV (below the row 11 leakage budget) at every corner. Check the voltage limits
 and time to operational zero at each corner. Layout: device rating and pin map in DRC/LVS,
 electromigration check on the DRV pad stack via `klt`.

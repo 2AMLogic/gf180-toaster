@@ -77,9 +77,15 @@ temperature coefficients are common in vendor listings, but that alone is
 so none is claimed to comply. A set of fixed resistors with a 25 ppm/K-class temperature
 coefficient would leave margin, but no series is cited here either; a
 potentiometer is allowed only if its datasheet states a total tolerance of ±1 % over the span
-including wiper. The board-allowance sweep in Verification therefore also runs
-±1.5 % and ±2 %, and if the part cannot hold ±1 %, the allowance widens and
-the level count is re-derived by a decision-record update.
+including wiper. **Open item:** no qualifying part is cited, so the
+potentiometer option is unsupported until one is cited with its combined
+error at the intended settings, or a decision sets a supported interface or
+tolerance. For reference only, at ±2 % board tolerance the 12-level equations
+give hot/cold decode margins of +0.536 / +2.322 percentage points (hot bound
+1.01 × 1.02 / 0.937036); this neither qualifies a part nor changes the ±1 %
+requirement. The board-allowance sweep in Verification also runs ±1.5 % and
+±2 %, and if the board cannot hold ±1 %, the allowance widens and the level
+count is re-derived by a decision-record update.
 
 Require the unloaded tap to stay within 0.18–0.82 VDD over the full board
 range, process and temperature. With the ±1 % board tolerance, the 474.7 kΩ
@@ -152,12 +158,15 @@ Once latched, resistor tolerance contributes zero period error.
 Use an 8192 Hz nominal relaxation oscillator with a GF180 2 fF/µm² MIM
 capacitor (`mim_2p0fF`). Its ramp time scales with `C × ΔV / I`. The
 PDK scales this capacitor by 0.90 and 1.10 at its fast and slow corners.
-Those are the ngspice model's corner multipliers, not the published spread:
-the sibling gf180-rcosc sizes its trim from the PDK's published
-`elec_specs` spread (±15.33 % MIM, ±20 % poly). This design sizes trim range
-and corner sweep against the larger of the two, so the 0.5–1.5 current range
-below is verified to cover ±15.33 % capacitance and ±20 % resistance together, and the
-sweep adds those spreads as corners beyond 0.90/1.10.
+Those are the ngspice model's corner multipliers, not the published spread.
+The pinned PDK `elec_specs` tables give the selected 2.0 fF/µm² MIM as
+1.8 / 2.0 / 2.2 fF/µm² (±10 %) and the 1 kΩ/□ resistor as 800 / 1000 / 1200 Ω
+(±20 %). The ±15.33 % figure (1.27 / 1.50 / 1.73) belongs to the 1.5 fF/µm²
+option, which this design does not use; the sibling gf180-rcosc sized its trim
+from it. As additional design margin only, the sweep also adds ±15.33 %
+capacitance. Planned coverage check: the 0.5–1.5 current range below is to be
+shown by calculation and ngspice sweep to cover ±10 % capacitance with ±20 %
+resistance together, then the margin case; this is not yet run.
 At wafer probe, compare the complete oscillator with a tester time reference
 at 5 V and 25 °C and trim the charging current. An 8-bit current adjustment
 from 0.5 to 1.5 times nominal covers the capacitor scale alone. Verify that it
