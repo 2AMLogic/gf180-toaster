@@ -14,10 +14,13 @@ tool friction then.
 
 Steps, in order:
 
-1. **Preflight** (``layout/toolchain_pin.py``): every entry of
-   ``klt_required_commands`` is present in the running ``klt``, and the
-   running install's git commit equals ``klt_last_verified_commit`` -- a
-   dev build or a stale venv fails loudly before anything is generated.
+1. **Preflight** (``layout/toolchain_pin.py``): one ``klt version --require
+   <klt_required_commands> --format json`` call (klayout-tools >= 0.10.0)
+   proves every entry of ``klt_required_commands`` is present in the running
+   ``klt``, and its report is then held to the pin -- the running install's
+   git commit equals ``klt_last_verified_commit`` and its bundled klayout
+   meets ``klayout_package_min`` -- so a dev build, a stale venv or an
+   install missing a verb fails loudly before anything is generated.
 2. **Generate** the placeholder cell (``klt gen res_array --pdk gf180mcuD``,
    default params) into a fresh evidence bundle.
 3. **DRC** it (``klt drc --deck gf180mcu --pdk gf180mcuD``); require exit 0
@@ -85,7 +88,7 @@ CELL_NAME = "layout_smoke"
 
 #: Negative control: same generator, intra-array spacing squeezed below the
 #: deck's poly2/metal1 minimum spacing (default is 0.5 um). Verified to
-#: trip poly2.space.1 + metal1.space.1 at klt 0.9.2.
+#: trip poly2.space.1 + metal1.space.1 at klt 0.9.2 and 0.10.0.
 NEGATIVE_CONTROL_PARAMS = {"spacing_um": 0.05}
 
 #: Where records (<id>.md) and bundles (<id>/) live, repo-relative.
@@ -338,8 +341,9 @@ at default params -- a stand-in, not a timer/oscillator/driver cell.
 ## Toolchain pin
 - **klt_install**: `{klt_install}` (layout/toolchain.json)
 - **klt_required_commands**: {commands} -- all present, checked before
-  anything ran (layout/toolchain_pin.py; upstream gap for a klt verb:
-  2AMLogic/klayout-tools#7331)
+  anything ran with one `klt version --require` call (klayout-tools >=
+  0.10.0), whose report is also the running install's identity below
+  (layout/toolchain_pin.py)
 - **Running install**: klt {klt_version} @ `{klt_commit}` -- matches
   `klt_last_verified_commit`; `klt version` reinstall_spec
   `{reinstall_spec}`
@@ -408,17 +412,13 @@ def main(argv: list[str] | None = None) -> int:
     # -- 1. preflight ------------------------------------------------
     try:
         pin = load_pin(root)
-        checked = require_commands(pin, klt=args.klt)
+        # One klt call: the required-commands gate (klt version --require)
+        # and the identity report the two checks below read.
+        version_json = require_commands(pin, klt=args.klt)
         pdk_pin = load_pdk_version(root)
     except ToolchainError as exc:
         raise SmokeError(f"toolchain pin check failed: {exc}") from exc
-
-    proc = _run([args.klt, "version", "--format", "json"])
-    if proc.returncode != 0:
-        raise SmokeError(
-            f"`{args.klt} version` exited {proc.returncode} ({_fmt_proc(proc)})"
-        )
-    version_json = _json_stdout(proc, "klt version")
+    checked = version_json["required_commands"]["required"]
     _check_install_identity(version_json, pin)
     _check_klayout_floor(version_json, pin)
 

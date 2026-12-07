@@ -10,11 +10,15 @@ pattern is taken from 2AMLogic/sg13g2-sat-rx's ``layout/toolchain_pin.py``
 deliberately absent, because gf180-toaster's runners hand PDK resolution to
 ``klt``'s own ``--pdk`` flag instead of resolving install paths themselves.
 
-UPSTREAM ISSUE THAT DELETES THIS MODULE: 2AMLogic/klayout-tools#7331
-("consumers hand-roll a required-commands / pin preflight; offer it as a klt
-verb"). Once klt ships such a verb, every runner here should call it and this
-file goes away. Until then this module is the one shared implementation, so
-the check cannot drift between runners.
+The required-commands check is upstream's since klayout-tools 0.10.0 (issue
+#40; 2AMLogic/klayout-tools#7331, landed as PR #7402): ``klt version --require
+<cmds> --format json`` reports the running build's identity, the verbs it
+provides and the ones it lacks, and exits 3 when any required verb is
+missing. This module used to scrape ``klt --help`` for that answer; what
+remains is the one shared wrapper every runner imports -- it reads the pin
+document, hands ``klt_required_commands`` to that verb, and renders a failure
+in terms of *this project's* pin. Upstream's own diagnostic re-obtains the
+running build, which is precisely the build that just failed the pin.
 
 What it checks, and why each is a *loud* failure rather than a skipped check:
 
@@ -31,9 +35,13 @@ What it checks, and why each is a *loud* failure rather than a skipped check:
     compare".
 
 ``require_commands()``
-    every entry of ``klt_required_commands`` appears in ``klt --help``'s
-    subcommand list. A missing command means the runner's evidence would be
-    silently narrower than the pin promises.
+    every entry of ``klt_required_commands`` (plus the caller's ``extra``)
+    is provided by the running ``klt``, per ``klt version --require``. A
+    missing command means the runner's evidence would be silently narrower
+    than the pin promises. The returned report is the same ``klt version
+    --format json`` document the runners then hold to
+    ``klt_last_verified_commit`` and ``klayout_package_min`` -- one klt
+    invocation covers the capability gate and the identity checks.
 
 Standard library only, so a runner can import it before any third-party
 package is known to be installed. Nothing here runs ``klt``'s *checks* -- it
@@ -44,11 +52,13 @@ Usage from a runner::
     from toolchain_pin import load_pin, require_commands
 
     pin = load_pin()
-    require_commands(pin, klt="/path/to/klt")
+    report = require_commands(pin, klt="/path/to/klt")
+    # report["git_commit"], report["klayout_version"], ...: the identity
+    # document, already gated on the pin's commands
 
 Usage as a CLI (the ``--check`` convention every runner also exposes)::
 
-    python3 layout/toolchain_pin.py --check --klt /path/to/klt
+    python3 layout/toolchain_pin.py --check --klt /path/to/klt [--extra lvs,extract]
 """
 
 from __future__ import annotations
@@ -70,6 +80,19 @@ SIM_TOOLCHAIN_JSON = "sim/toolchain.json"
 #: Marker the bootstrap starter used for unfilled fields (see that file's
 #: comment block). A pin document still carrying one is not a pin yet.
 FILL_MARKER = "<!-- FILL"
+
+#: ``klt version --require`` exit code for "a required verb is missing"
+#: (klayout-tools docs/cli/version.md): the report is still on stdout.
+EXIT_MISSING_COMMANDS = 3
+
+#: argparse's usage error. From ``klt version`` it means the install predates
+#: ``--require`` ("unrecognized arguments") -- the flag arrived with
+#: :data:`REQUIRE_MIN_RELEASE` -- or that it named nothing, which
+#: :func:`require_commands` refuses before running klt at all.
+EXIT_USAGE_ERROR = 2
+
+#: First klayout-tools release whose ``klt version`` accepts ``--require``.
+REQUIRE_MIN_RELEASE = "0.10.0"
 
 
 class ToolchainError(Exception):
@@ -167,19 +190,73 @@ def load_pdk_version(root: str | None = None) -> str:
     return version
 
 
-def klt_subcommands(klt: str) -> set[str]:
-    """Every subcommand ``klt --help`` advertises for the install at ``klt``.
+def _pin_fix(pin: dict) -> str:
+    """The project's pin and how to install it -- never the running build's.
 
-    Parsed out of the help text's subcommand block, which is the only
-    machine-readable list a `klt` build exposes without running a verb (the
-    gap 2AMLogic/klayout-tools#7324/#7331 exist to close). A help text that
-    parses to *nothing* raises rather than reporting the pin satisfied -- a
-    formatting change must fail loudly, never read as "install missing
-    commands".
+    Upstream's ``klt: this build can be reinstalled with:`` line re-obtains
+    whatever build answered, which may be a dev build or a stale release;
+    the fix for a pin failure is the pin.
     """
+    return (
+        "  {relpath} pins klt_install = {install!r}.\n"
+        "  Install that pin into a throwaway environment (never the host "
+        "tool):\n"
+        "    uv venv /tmp/klt-pin && uv pip install --python "
+        "/tmp/klt-pin/bin/python {install!r}\n"
+        "  then re-run with --klt /tmp/klt-pin/bin/klt."
+    ).format(relpath=TOOLCHAIN_JSON, install=pin["klt_install"])
+
+
+def _stderr(proc: subprocess.CompletedProcess) -> str:
+    return (proc.stderr or "").strip()[:400]
+
+
+def _gate_of(report: object) -> tuple[list[str], list[str]] | None:
+    """The report's ``required_commands`` as ``(required, missing)``, or
+    ``None`` when the report does not carry both as lists."""
+    if not isinstance(report, dict):
+        return None
+    gate = report.get("required_commands")
+    if not isinstance(gate, dict):
+        return None
+    required, missing = gate.get("required"), gate.get("missing")
+    if not isinstance(required, list) or not isinstance(missing, list):
+        return None
+    return [str(name) for name in required], [str(name) for name in missing]
+
+
+def require_commands(
+    pin: dict, extra: tuple[str, ...] = (), *, klt: str = "klt"
+) -> dict:
+    """Assert the install at ``klt`` has every pinned command, plus ``extra``.
+
+    The check is upstream's: one ``klt version --require <cmds> --format
+    json`` call (klayout-tools >= 0.10.0), which exits 3 naming what the
+    install lacks. ``extra`` is for a runner that needs a verb the pin does
+    not list yet -- it is reported in the error message exactly like a
+    pinned one, so the fix (add it to ``klt_required_commands``) is visible
+    from the failure.
+
+    Returns the ``klt version`` JSON report (``git_commit``, ``version``,
+    ``klayout_version``, ``required_commands`` ...), so a runner reuses the
+    same call for its identity and floor checks instead of running ``klt
+    version`` a second time.
+
+    Raises :class:`ToolchainError` -- naming the missing commands and the
+    project's pinned install -- when any is missing, when ``klt`` cannot be
+    run, or when the exit code and the report disagree: an answer that
+    cannot be read as "every command present" never passes.
+    """
+    want = sorted(set(pin["klt_required_commands"]) | set(extra))
+    if not want:
+        raise ToolchainError(
+            f"{TOOLCHAIN_JSON}: klt_required_commands is empty -- there is "
+            "nothing to require, and a gate that checks nothing must not "
+            "pass silently"
+        )
     try:
         proc = subprocess.run(
-            [klt, "--help"],
+            [klt, "version", "--require", ",".join(want), "--format", "json"],
             capture_output=True,
             text=True,
             timeout=120,
@@ -187,67 +264,66 @@ def klt_subcommands(klt: str) -> set[str]:
         )
     except OSError as exc:
         raise ToolchainError(f"cannot run {klt!r}: {exc}") from exc
-    if proc.returncode != 0:
+    except subprocess.TimeoutExpired as exc:
+        raise ToolchainError(f"{klt} version --require timed out after 120s") from exc
+
+    code = proc.returncode
+    if code == EXIT_USAGE_ERROR:
         raise ToolchainError(
-            f"{klt} --help exited {proc.returncode}: {proc.stderr.strip()[:400]}"
+            f"{klt} version --require exited {EXIT_USAGE_ERROR} (usage error): "
+            f"{_stderr(proc)}\n"
+            f"  `klt version --require` needs klayout-tools>={REQUIRE_MIN_RELEASE}; "
+            "an older install rejects the flag.\n"
+            f"{_pin_fix(pin)}"
         )
-
-    found: set[str] = set()
-    in_block = False
-    for line in proc.stdout.splitlines():
-        if line.startswith("positional arguments:"):
-            in_block = True
-            continue
-        if in_block:
-            if line.startswith("options:") or line.startswith("optional arguments:"):
-                break
-            stripped = line.strip()
-            # Subcommand rows sit at the verb column (4-space indent) and
-            # start with the verb; the "<command>" header and continuation
-            # lines of long descriptions are indented differently.
-            if not stripped or stripped.startswith("<"):
-                continue
-            indent = len(line) - len(line.lstrip())
-            if indent == 4:
-                found.add(stripped.split()[0])
-    if not found:
+    if code not in (0, EXIT_MISSING_COMMANDS):
         raise ToolchainError(
-            f"could not parse any subcommand out of {klt} --help; refusing to "
-            "report the pin as satisfied on an unparsed help text"
+            f"{klt} version --require exited {code}: {_stderr(proc)}\n"
+            f"{_pin_fix(pin)}"
         )
-    return found
+    try:
+        report: object = json.loads(proc.stdout)
+    except json.JSONDecodeError:
+        report = None
 
-
-def require_commands(
-    pin: dict, extra: tuple[str, ...] = (), *, klt: str = "klt"
-) -> list[str]:
-    """Assert the install at ``klt`` has every pinned command, plus ``extra``.
-
-    ``extra`` is for a runner that needs a verb the pin does not list yet --
-    it is reported in the error message exactly like a pinned one, so the fix
-    (add it to ``klt_required_commands``) is visible from the failure.
-
-    Returns the sorted list of commands that were checked.
-    """
-    want = sorted(set(pin["klt_required_commands"]) | set(extra))
-    have = klt_subcommands(klt)
-    missing = [command for command in want if command not in have]
-    if missing:
+    if code == EXIT_MISSING_COMMANDS:
+        gate = _gate_of(report)
+        if gate is None:
+            raise ToolchainError(
+                f"the klt install at {klt!r} is missing required command(s) -- "
+                f"`klt version --require` exited {EXIT_MISSING_COMMANDS} but "
+                "printed no report naming them (required: "
+                f"{', '.join(want)}).\n{_pin_fix(pin)}"
+            )
         raise ToolchainError(
-            "the klt install at {klt!r} is missing required command(s): {missing}.\n"
-            "  {relpath} pins klt_install = {install!r}.\n"
-            "  Install that pin into a throwaway environment (never the host "
-            "tool):\n"
-            "    uv venv /tmp/klt-pin && uv pip install --python "
-            "/tmp/klt-pin/bin/python {install!r}\n"
-            "  then re-run with --klt /tmp/klt-pin/bin/klt.".format(
-                klt=klt,
-                missing=", ".join(missing),
-                relpath=TOOLCHAIN_JSON,
-                install=pin["klt_install"],
+            "the klt install at {klt!r} is missing required command(s): "
+            "{missing}.\n{fix}".format(
+                klt=klt, missing=", ".join(gate[1]), fix=_pin_fix(pin)
             )
         )
-    return want
+    gate = _gate_of(report)
+    if gate is None:
+        raise ToolchainError(
+            f"{klt} version --require exited 0 but its report does not carry "
+            "required_commands.required and .missing; refusing to report the "
+            f"pin as satisfied on an unverified report (stdout: {proc.stdout[:200]!r})"
+            f"\n{_pin_fix(pin)}"
+        )
+    if gate[1]:
+        raise ToolchainError(
+            f"{klt} version --require exited 0 but its report lists missing "
+            f"command(s): {', '.join(gate[1])}; refusing to report the pin as "
+            f"satisfied\n{_pin_fix(pin)}"
+        )
+    unconfirmed = [name for name in want if name not in gate[0]]
+    if unconfirmed:
+        raise ToolchainError(
+            f"{klt} version --require exited 0 but its report's required "
+            f"list ({', '.join(gate[0]) or 'empty'}) does not account for "
+            f"requested command(s): {', '.join(unconfirmed)}; refusing to "
+            f"report the pin as satisfied\n{_pin_fix(pin)}"
+        )
+    return report
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -272,14 +348,17 @@ def main(argv: list[str] | None = None) -> int:
     try:
         pin = load_pin()
         extra = tuple(name for name in args.extra.split(",") if name)
-        checked = require_commands(pin, extra, klt=args.klt)
+        report = require_commands(pin, extra, klt=args.klt)
     except ToolchainError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
 
     print(f"klt_install:             {pin['klt_install']}")
     print(f"klt_last_verified_commit: {pin['klt_last_verified_commit']}")
-    print(f"commands ok:             {', '.join(checked)}")
+    print(
+        "commands ok:             "
+        + ", ".join(report["required_commands"]["required"])
+    )
     return 0
 
 
