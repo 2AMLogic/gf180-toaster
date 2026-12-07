@@ -4,18 +4,20 @@
 `.github/workflows/ci.yml` installs klt from layout/toolchain.json's
 ``klt_install`` and the gf180mcu PDK at the open_pdks revision inside
 sim/toolchain.json's ``pdk_version``. The workflow's "Read toolchain
-pins" step reads both fields once and publishes them as ``KLT_INSTALL``
-and ``OPEN_PDKS_REV``; the pinned-package pip install, the PDK cache
-key and the ciel install consume those variables instead of restating a
-pin.
+pins" step reads both documents through the loaders the smoke runners
+use -- ``load_pin()`` from layout/toolchain_pin.py and ``load_pins()``
+from sim/harness/toolchain.py (issue #42) -- and publishes them as
+``KLT_INSTALL`` and ``OPEN_PDKS_REV``; the pinned-package pip install,
+the PDK cache key and the ciel install consume those variables instead
+of restating a pin.
 
 The script under test is the one CI runs: every ``run:`` block is read
 straight out of the workflow file and executed with the shell GitHub
 Actions uses, against a scratch ``$GITHUB_ENV``, a scratch checkout
-holding the two JSON files, and fake ``.venv/bin/pip`` and
-``.venv/bin/ciel`` that record their argv. Expected values come from
-the JSON, never from a literal here, so a pin bump needs no edit to
-this file.
+holding copies of the two JSON files and of the loader modules the
+read step imports, and fake ``.venv/bin/pip`` and ``.venv/bin/ciel``
+that record their argv. Expected values come from the JSON, never from
+a literal here, so a pin bump needs no edit to this file.
 
 Runs from anywhere:
     python3 .github/test_ci_toolchain_pins.py
@@ -40,6 +42,12 @@ ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
 LAYOUT_PIN = Path("layout") / "toolchain.json"
 SIM_PIN = Path("sim") / "toolchain.json"
+LOADER_MODULES = (
+    Path("layout") / "toolchain_pin.py",
+    Path("sim") / "harness" / "__init__.py",
+    Path("sim") / "harness" / "toolchain.py",
+    Path("sim") / "harness" / "strict_json.py",
+)
 
 READ_STEP = "Read toolchain pins"
 VENV_STEP = "Set up Python venv (cocotb + ciel + klt)"
@@ -123,30 +131,40 @@ class CiToolchainPinsTest(unittest.TestCase):
         return script or ""
 
     def _checkout(
-        self, *, klt_install: object = _KEEP, pdk_version: object = _KEEP
+        self,
+        *,
+        klt_install: object = _KEEP,
+        pdk_version: object = _KEEP,
+        sim_pin_text: str | None = None,
     ) -> Path:
-        """A scratch checkout holding copies of the two pin files.
+        """A scratch checkout holding copies of the two pin files and of
+        the loader modules the read step imports.
 
         Either keyword replaces its field in the copy (``None`` deletes
-        it). The real files are only ever read.
+        it). ``sim_pin_text`` replaces sim/toolchain.json verbatim
+        instead, for a document a dict cannot express such as a repeated
+        key. The real files are only ever read.
         """
         self._checkouts += 1
         root = Path(self._tmp.name) / f"checkout-{self._checkouts}"
+        for relpath in (*LOADER_MODULES, LAYOUT_PIN, SIM_PIN):
+            target = root / relpath
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(ROOT / relpath, target)
+        if sim_pin_text is not None:
+            (root / SIM_PIN).write_text(sim_pin_text, encoding="utf-8")
         for relpath, field, value in (
             (LAYOUT_PIN, "klt_install", klt_install),
             (SIM_PIN, "pdk_version", pdk_version),
         ):
-            target = root / relpath
-            target.parent.mkdir(parents=True)
-            shutil.copy2(ROOT / relpath, target)
             if value is _KEEP:
                 continue
-            pin = json.loads(target.read_text(encoding="utf-8"))
+            pin = json.loads((root / relpath).read_text(encoding="utf-8"))
             if value is None:
                 del pin[field]
             else:
                 pin[field] = value
-            target.write_text(json.dumps(pin), encoding="utf-8")
+            (root / relpath).write_text(json.dumps(pin), encoding="utf-8")
         return root
 
     def _environment(self, root: Path) -> dict[str, str]:
@@ -257,10 +275,23 @@ class CiToolchainPinsTest(unittest.TestCase):
 
     def test_read_step_fails_loudly_on_a_pin_it_cannot_read(self) -> None:
         """AC: a malformed or missing pin fails the step instead of provisioning."""
-        for label, checkout in (
-            ("pdk_version without a revision", {"pdk_version": "open_pdks"}),
-            ("blank pdk_version", {"pdk_version": "   "}),
-            ("missing klt_install", {"klt_install": None}),
+        placeholder = "<!-- FILL: choose a pin -->"
+        committed = json.dumps(json_pin(ROOT, SIM_PIN), indent=2)
+        duplicated = (
+            committed[:-1].rstrip()
+            + f',\n  "pdk_version": "open_pdks {"d" * 40}"\n}}\n'
+        )
+        for label, checkout, document in (
+            ("pdk_version without a revision", {"pdk_version": "open_pdks"}, SIM_PIN),
+            ("blank pdk_version", {"pdk_version": "   "}, SIM_PIN),
+            ("missing pdk_version", {"pdk_version": None}, SIM_PIN),
+            ("missing klt_install", {"klt_install": None}, LAYOUT_PIN),
+            (
+                "bootstrap placeholder in klt_install",
+                {"klt_install": placeholder},
+                LAYOUT_PIN,
+            ),
+            ("two pdk_version entries", {"sim_pin_text": duplicated}, SIM_PIN),
         ):
             with self.subTest(label):
                 root = self._checkout(**checkout)
@@ -268,6 +299,9 @@ class CiToolchainPinsTest(unittest.TestCase):
                     self._script(READ_STEP), root, self._environment(root)
                 )
                 self.assertNotEqual(completed.returncode, 0)
+                self.assertEqual(self._published(root), {})
+                self.assertIn(str(document), completed.stderr)
+                self.assertNotIn("Traceback", completed.stderr)
 
 
 if __name__ == "__main__":
