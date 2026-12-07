@@ -57,7 +57,7 @@ invariant with a single required value.
 | 3 | RSET | I | Browning set resistor to GND, 47 kΩ–470 kΩ (D-001) |
 | 4 | NTC | I | NTC from VDD to this pin; slope resistor from this pin to GND (D-002) |
 | 5 | LEVER_N | I | Lever / cancel input, internal pull-up, active low (D-004) |
-| 6 | TEST | I/O | Factory test entry; strap low or leave floating in the application |
+| 6 | TEST | I/O | Factory test entry; internal pull-down, so open and grounded are the same normal mode (D-006) |
 | 7 | NC | — | Reserved, no internal connection |
 | 8 | VDD | P | Supply, 4.5 V–5.5 V (D-005) |
 
@@ -105,7 +105,7 @@ corner grids and Monte Carlo runs through `klt sim`, and layout checks
 | [D-003](decisions/D-003-hold-down-driver.md) | Hold-down driver (row 5) | kept, bounds made explicit |
 | [D-004](decisions/D-004-cancel-and-fault.md) | Cancel / fault (rows 6, 7, 8, 9, 10) | kept, safety semantics added |
 | [D-005](decisions/D-005-supply.md) | Supply (rows 1, 10, 11) | kept, BOR added |
-| [D-006](decisions/D-006-package-pins.md) | Package / pins (row 12) | kept, pin list added |
+| [D-006](decisions/D-006-package-pins.md) | Package / pins / core area (rows 12, 13) | kept, pin list added |
 | [D-007](decisions/D-007-comparison-basis.md) | Comparison basis | new |
 
 ## Sources

@@ -38,7 +38,9 @@ readout in standby. The comparison part publishes ≤ 500 µA running under
 an unloaded-output condition. It provides no equivalent lever-up figure.
 
 Insert an ammeter only in the branch feeding pin 8. Tie GND to the return,
-leave LEVER_N open on its internal pull-up, ground TEST, leave NC open,
+leave LEVER_N open on its internal pull-up, leave NC open, run the test
+once with TEST open and once with TEST grounded (both must meet the limit
+and enter normal mode; the fallback profile adds TEST strapped to LEVER_N),
 connect the set resistor from RSET to GND and keep DRV off with its rated load on the
 board branch. Feed the top of the D-002 divider from the same supply
 upstream of the pin ammeter. Connect its tap to NTC. After POR and after

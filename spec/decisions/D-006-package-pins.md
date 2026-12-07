@@ -2,7 +2,7 @@
 
 Status: proposed
 
-Covers target-table row 12 (pin count) and the pin list.
+Covers target-table rows 12 (pin count) and 13 (core area), and the pin list.
 
 ## Context
 
@@ -42,15 +42,40 @@ Pin list (source of truth for the bondpad map and LVS):
 | 3 | RSET | I | Browning set resistor to GND, 47 kΩ–470 kΩ (D-001) |
 | 4 | NTC | I | NTC from VDD to this pin; slope resistor from this pin to GND (D-002) |
 | 5 | LEVER_N | I | Lever / cancel input, internal pull-up, active low (D-004) |
-| 6 | TEST | I/O | Factory test entry; strap low or leave floating in the application |
+| 6 | TEST | I/O | Factory test entry; internal pull-down, so open and grounded are the same normal mode (D-006) |
 | 7 | NC | — | Reserved, no internal connection |
 | 8 | VDD | P | Supply, 4.5 V–5.5 V (D-005) |
+
+TEST default: the pin has an internal pull-down, so a board that leaves it
+open and one that grounds it both select normal mode. Its pull-down current
+when driven high (the fallback strap to LEVER_N, lever up) is part of the
+row 11 budget in every wiring. D-005 tests standby with TEST open and with
+TEST grounded.
 
 Supplies sit at the package ends (pins 1 and 8) — this spec's own choice,
 for a clean bondpad map and a symmetric pinout. No convention precedent is
 claimed: the comparison part assigns its supplies differently (VCC at pin
 4, GND at pin 8), so the pin choice here is justified by layout
 convenience, not by the incumbent's example.
+
+## Core area (row 13)
+
+Row 13 keeps the pre-ratification budgets: ≤ 0.25 mm² target, ≤ 0.50 mm²
+fallback (2×), ≤ 0.10 mm² stretch (0.4×). No bottom-up estimate exists yet,
+so they are a cost proxy for the 8-pin cost class, not derived values.
+The contributors the decision records add are two oscillators with MIM
+capacitors and two eFuse code fields (D-001, D-004), 22-bit and 19-bit
+counters, an RSET readout, a window comparator (D-002), a 6 V low-side
+driver sized for ≥ 50 mA (D-003) and the POR/BOR supervisor (D-005).
+
+"Core" is the bounding rectangle of all placed logic, analog blocks, eFuse
+macros, driver devices and fill inside the pad ring, as reported by the
+post-place-and-route `klt` area report. It excludes bondpads, the pad ring
+and the seal ring, and includes unused whitespace. A bottom-up estimate
+from the first block floorplans is due before layout. If it exceeds the
+fallback, row 13 returns here as a decision update; it is never relaxed
+silently. Market review treats area as outside its scope; engineering
+review owns it.
 
 ## Rejected alternatives
 
@@ -81,4 +106,5 @@ convenience, not by the incumbent's example.
 ## Verification
 
 Bondpad/pin map in LVS via `klt` (names, directions, count); pin-map
-behaviour in cocotb (pull-ups present, test entry only via TEST).
+behaviour in cocotb (pull-ups present, TEST open and grounded both enter normal mode with standby
+and boot checked in each, test entry only via TEST).

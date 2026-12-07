@@ -51,7 +51,10 @@ f ≥ 0.70 (hot) 120 s. At fallback with a 180 s setting: 180 s, 157.5 s and
 135 s. A reading between a window edge (0.15 or 0.85) and f_lo or f_hi is
 healthy and takes the clamped end value. The thresholds are nominal;
 ngspice records the comparator error, and the cut must stay within ±2
-percentage points of the selected time at every corner.
+percentage points of the selected time at every corner. So the cold
+240 s figure is nominal: a unit at the cold end may cut up to 2 points,
+and D-007 qualifies the combined lower bound (223.44 s at target
+accuracy), not 240 s.
 
 The divider draws board current even when the chip sleeps. At 5 V with
 10 kΩ in each leg the tap is at half supply and the board draws 250 µA

@@ -61,8 +61,14 @@ run. The D-002 reference divider puts the sensor at the cold end of the
 compensation curve. Record the slice thickness and compare both faces with
 agreed light-through-dark reference photos. Test all 12 settings and record
 the actual hold duration and the resulting shade. Check the darkest usable
-result by 228 s, the fastest permitted duration at the 240 s setting. This
-evaluates a first batch of unfrozen sandwich bread in the reference appliance.
+result by the combined lower bound for the 240 s setting. The cold sensor
+is not guaranteed zero shortening: D-002 allows the cut to be off by ±2
+percentage points, and row 3 allows ±5 % base-time error. The shortest
+permitted hold is therefore 240 × (1 − 0.02) × (1 − 0.05) = 223.44 s
+(211.68 s at fallback ±10 % accuracy). The earlier 228 s assumed zero cut
+on every die and is withdrawn. A load that needs more than 223.44 s to
+reach the darkest usable shade fails this qualification and feeds the
+range decision tracked in #39. This evaluates a first batch of unfrozen sandwich bread in the reference appliance.
 
 GearLab measured medium-shade cycles of 2.0–3.3 minutes (120–198 s) in
 its published comparison. Its method describes tests with plain white

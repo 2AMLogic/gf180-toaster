@@ -63,12 +63,23 @@ Use a switched on-chip reference resistor from VDD to RSET and digitize
 the tap as a fraction of VDD. For tap fraction `v`, the resistance estimate
 is `Rref × v/(1−v)`. At wafer test fit the readout to two known resistors
 (47 and 470 kΩ) and store the calibration. This measures the absolute
-reference on each die. Require ≤ 1 % residual resistance error including
-reference drift, offset and nonlinearity across the range. Allow a further
-±1 % for the board setting including tolerance and temperature. Even for
-30 levels the nearest nominal boundary is 3.89 % below its setting,
-leaving room for both errors and 0.5 % hysteresis. A wrong level is a
-row 2 failure. Once latched, resistor tolerance contributes zero period error.
+reference on each die. Require ≤ 1 % residual resistance error at the 25 °C
+probe condition, including offset and nonlinearity across the range.
+Allow a further ±1 % for the board setting including tolerance and
+temperature.
+
+Rref is the same high-poly film as the clock resistor, so its drift is a
+separate decode term. The foundry TCR1 is −1200 / −1000 / −800 ppm/K
+(min/typ/max), so an uncompensated Rref reads low by up to 7.2 % at 85 °C
+(60 K × 1200 ppm/K). The nearest decode boundary below a setting is
+9.9 % for 12 levels, 15.3 % for 8 levels and 3.89 % for 30 levels.
+Uncompensated, the 12-level target spends 1 % + 7.2 % + 1 % + 0.5 %
+hysteresis = 9.7 %, leaving only 0.2 %, and the 8-level fallback has
+ample room. The 30-level stretch does not fit and needs Rref drift
+cancelled; that is a stretch-only decision, not made here. The ngspice
+RSET sweep includes the film TCR1 limits at 85 °C. A wrong level is a
+row 2 failure. Once latched, resistor tolerance contributes zero period
+error.
 
 ### Clock and time budget
 
@@ -92,7 +103,7 @@ The row 3 test disables shortening and measures from the start of hold.
 | Worst-case contribution to base time, relative to nominal | Target allowance |
 |---|---:|
 | Residual period error at probe, including MIM spread after trim, code step and tester uncertainty | 1.0 % |
-| Period change with temperature at 5 V after trim (capacitor, bias, threshold and comparator delay) | 2.5 % |
+| Period change with temperature at 5 V after trim (capacitor, bias, threshold and comparator delay), itemized below | 2.5 % |
 | Additional period change with supply at **each** temperature, including interactions | 1.0 % |
 | Count phase, rounding and output release combined | 0.5 % |
 | **Total absolute allowance** | **5.0 %** |
@@ -102,6 +113,42 @@ The 0.5 % allowance gives 100 ms even at the shortest 20 s target.
 Calibration is per die at one temperature. The same codes must meet the
 budget at every operating point on that die. These are design allocations
 for the ±5 % target. The ±2 % stretch requires its own end-to-end result.
+
+### Temperature allowance: mechanism and arithmetic
+
+The foundry's high-poly resistor (1 kΩ/□ typ) has TCR1 of −1200 / −1000 /
+−800 ppm/K (min/typ/max). The MIM capacitor has TC1 of +9.9 / +13.3 /
++16.6 ppm/K ([resistor table](https://github.com/google/gf180mcu-pdk/blob/de3240d7529a6970437ac3344820aaae7839f215/docs/analog/spice/elec_specs/tables_clear/6_Passive_Elements1.csv),
+[MIM table](https://github.com/google/gf180mcu-pdk/blob/de3240d7529a6970437ac3344820aaae7839f215/docs/analog/spice/elec_specs/tables_clear/6_Passive_Elements4.csv)).
+A charging current of Vref/R from a flat reference makes the period
+proportional to R. After a 25 °C trim it then shortens by 6.0 % at 85 °C
+(−7.2 % to −4.8 % across the TCR limits), more than twice the 2.5 %
+allowance. The sibling gf180-rcosc accepts this drift (DR-0003, DR-0004,
++8.8 % / −10.8 % post-trim over −40…+85 °C) and relies on runtime
+discipline against an external time reference. This chip has no such
+reference (option 4), so the drift must cancel in the bias.
+
+Bias and reference: derive the charging current from a bandgap-core
+reference with a deliberately sloped tap, `Vref(T) = Vref25 × (1 + α(T−25))`
+with α set to the typical film TCR1, −1000 ppm/K, through the same resistor
+film. `I = Vref(T)/R(T)` is then flat to first order. The ramp swing ΔV
+comes from a separate flat tap of the same core, so it does not follow the
+slope. The two taps are weights of one CTAT/PTAT mix, as in the sibling
+gf180-bandgap block; this record does not claim that block's results.
+
+| Temperature item (hot end, 60 K from the 25 °C trim; the −10 °C end spans 35 K) | Basis | Allowance |
+|---|---|---:|
+| Film TCR1 spread about the typical slope | ±200 ppm/K × 60 K | 1.20 % |
+| MIM TC1 | 16.6 ppm/K × 60 K | 0.10 % |
+| Sloped-tap error: slope tolerance and curvature (the foundry table gives no TCR2) | allocation, unmeasured | 0.60 % |
+| Comparator and threshold delay drift | allocation, unmeasured | 0.60 % |
+| **Total** | | **2.50 %** |
+
+The first two rows are arithmetic from foundry data. The last two are
+allocations with no margin; they are verified, not assumed. If the
+corner sweep shows more than 2.5 %, do not widen it silently. Options
+are a second trim temperature at probe or the ±10 % fallback, each
+needing a decision-record update.
 
 ## Rejected alternatives
 
@@ -142,7 +189,9 @@ at both board tolerance limits and each transition. In cocotb check
 the latched level, terminal count and endpoints for all three ranges.
 For each process/mismatch sample calibrate once at probe conditions.
 Freeze those codes across voltage and temperature. Cross the MOS, resistor
-and MIM corners independently, then run Monte Carlo. Report code saturation,
+and MIM corners independently, with the film TCR1 set separately to −1200
+and −800 ppm/K (override the model's temperature coefficient if its corners
+do not span them) at −10 °C and +85 °C, then run Monte Carlo. Report code saturation,
 decode errors, each period-error contribution and end-to-end time including
 the D-003 release delay. A sweep that re-trims at each temperature cannot
 verify this budget.

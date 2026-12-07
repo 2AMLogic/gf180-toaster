@@ -106,6 +106,34 @@ watchdog and its inhibit path to the 2.65 V design floor from D-005.
 
 Thus an uncompensated slow run finishes before the earliest watchdog
 trip. Select the 375 s ceiling together with the 300 s stretch range.
+
+#### Basis for the 3.8 % and the fallback gap
+
+The watchdog oscillator uses its own copy of the D-001 sloped-tap bias,
+so its temperature term is the D-001 itemization: 2.5 % over −10…+85 °C
+after a 25 °C trim (film TCR1 spread 1.2 %, MIM 0.1 %, sloped-tap error
+0.6 %, comparator drift 0.6 %). That leaves 1.3 % for supply across 5.5 V
+down to the 2.65 V design floor, a 2:1 span. The sibling gf180-rcosc
+measured −2.07 % / +1.17 % for ±10 % of VDD, about 3.2 % per 20 % of
+rail ([budget](https://github.com/2AMLogic/gf180-rcosc/blob/fbee4fc3/README.md#L92-L95)).
+An unregulated oscillator would exceed 1.3 % several-fold over this
+span, so the oscillator and counter run from a local rail regulated from
+the bandgap core, with its setpoint below 2.65 V minus the regulator's
+dropout so it stays in regulation to the floor. The 1.3 % is the line
+regulation residual and an unmeasured allocation. The ngspice sweep to
+2.65 V verifies it, together with the logic at that supply.
+
+The 2 s gap is not an allocation. At fallback accuracy (±10 %) the
+longest valid 240 s run ends at 264 s and the earliest inhibit is
+280 × (1 − 0.05) = 266 s, a gap of 2.0 s (0.71 % of nominal trip). It
+exists only if the watchdog closes at its 5.0 % budget and the main clock
+at ±10 %; neither has margin to give. Condition for shipping fallback
+accuracy: the simulated worst-case earliest inhibit minus 1.10 × the
+selected maximum time is at least 2 s. If the watchdog's measured
+worst case is a_w, the main accuracy permitted at fallback is
+(280 × (1 − a_w) − 2)/240 − 1. Ship ±10 % only if that value is at
+least 10 %; otherwise the fallback accuracy tightens to it. At the stretch, 315 s (330 s fallback) against 332.5 s leaves 2.5 s
+under the same condition.
 In the degraded band below 4.5 V the main timer may miss its accuracy
 target. The watchdog must still meet both limits as VDD sags, dwells or
 recovers above BOR. A crossing below BOR releases the hold immediately
