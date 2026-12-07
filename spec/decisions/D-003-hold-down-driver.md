@@ -27,8 +27,8 @@ voltage bound, or the coil-clamp requirement.
    chip risk, but makes the external transistor mandatory even at the target
    current, and an on-chip ≥ 50 mA sink is exactly the kind of integration
    this part exists to demonstrate.
-3. **High-side PMOS driver.** Appliance harnesses return the solenoid to
-   GND; a high-side switch flips that convention for no gain.
+3. **High-side PMOS driver.** This would put the switch between the coil
+   supply and the winding. The specified DRV interface sinks winding current.
 
 ## Decision (kept, bounds made explicit)
 
@@ -46,11 +46,39 @@ pin settles at the coil supply plus the clamp's forward voltage, so the
 release transient is checked against the device's absolute maximum in the
 corner grid (Verification below).
 
+### Load and release test
+
+Qualify direct drive with a series R–L coil and a passive freewheel diode
+across it. Use the maximum differential inductance and minimum winding
+resistance over current, armature position and temperature. The common
+test envelope is `Lmax/Rmin ≤ 1 ms` with initial current up to the rated
+30, 50 or 150 mA for the profile under test. For example, 100 Ω and 80 mH
+at a 5 V coil supply give at most 50 mA and a 0.8 ms time constant.
+At each supply and temperature require
+`Vcoil + Vf(max at initial current) + wiring overshoot ≤ 6.0 V` at DRV,
+and compliance with the selected pad and transistor operating limits.
+A board sharing the 5.5 V rail has at most 0.5 V for diode drop and
+overshoot together. Use a separately bounded low-voltage coil rail if the
+diode cannot meet that sum. Verify pulse-current and repetitive energy
+ratings at the maximum stored energy, `L × I² / 2`.
+
+Measure winding current in the freewheel loop. Operational zero is the
+first time its magnitude falls to ≤ 0.10 mA and stays there until the next
+start. Include measurement uncertainty in that upper bound. The winding
+can still carry current after the DRV pin current drops to zero.
+Budget ≤ 0.02 mA steady off-state current through the winding. With
+nonnegative diode drop, a conservative decay envelope is
+`Ioff + (Iinitial − Ioff) × exp(−t R/L)`. From 150 mA to 0.10 mA this
+takes at most 7.54 time constants, or 7.54 ms in the common envelope.
+For a slower coil, snubber or external transistor, qualify the actual
+winding waveform, switch storage time and DRV peak together against the
+D-004 budget before specifying that load.
+
 ## Rejected alternatives
 
 - Option 2 as the only path: retained as the documented fallback (≥ 30 mA +
   external transistor) rather than the target.
-- Option 3: inverts the harness convention for no area or accuracy gain.
+- Option 3 would require a sourcing output in place of the specified sink.
 - On-chip clamp: duplicates a commodity board diode and eats area at the
   stretch current (the coil's stored energy dumps into it on every release);
   the external clamp also protects the pin during board faults. Revisit only
@@ -82,13 +110,18 @@ corner grid (Verification below).
   drives the relay coil through an external 8050 NPN with a 1N4148 clamp —
   the precedent for both the external-transistor fallback and the external
   clamp requirement.
+- The GF180 reliability manual gives voltage limits for the 5 V and 6 V
+  options and describes hot-carrier constraints. The 6.0 V test ceiling
+  above is a board-interface limit. Check repetitive stress for the chosen
+  device and pad. [Chip operating conditions, §14.1](https://github.com/google/gf180mcu-pdk/blob/de3240d7529a6970437ac3344820aaae7839f215/docs/physical_verification/design_manual/drm_14_1.rst)
+  (accessed 2026-12-07).
 
 ## Verification
 
 Driver characterization in ngspice across the `klt sim` corner grid: sink
 current vs. VOL, gate-drive level, temperature. Release-transient check:
-peak V(DRV) at turn-off with the coil and the external clamp modelled,
-across the corner grid, checked against the selected output device's
-absolute maximum; a negative margin escalates per the Decision (clamp
-choice or coil supply). Layout: device rating and pin map in DRC/LVS,
+record peak V(DRV) and winding current with coil, diode, wiring
+parasitics and off leakage modelled. Sweep load corners including the
+largest time constant and maximum initial current. Check the voltage limits
+and time to operational zero at each corner. Layout: device rating and pin map in DRC/LVS,
 electromigration check on the DRV pad stack via `klt`.

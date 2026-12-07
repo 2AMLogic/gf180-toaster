@@ -28,7 +28,7 @@ document 12-03-0003 (PT0271-2, 2012-03-28), lead-free DIP-8:
 | Accuracy | Published band 7808–8576 Hz (± 4.7 %) at fixed R/C, 0–85 °C | ± 5 % over −10 °C to 85 °C and supply range |
 | Temperature input | External NTC in the application circuit's resistor network (NTC1, R11 = 27 kΩ); effect documented at circuit level only | Ratified behaviour: 0–50 % reduction, slope resistor, open/short fault semantics |
 | Safety | POR clears outputs; relay output disabled if the external oscillator is wrong | POR hold-release; BOR release; max-time ceiling; NTC-fault fallback |
-| Supply | 3.5–5.5 V, ICC ≤ 500 µA running | 4.5–5.5 V, ≤ 100 µA standby |
+| Supply | 3.5–5.5 V, ICC ≤ 500 µA running with unloaded outputs | 4.5–5.5 V, ≤ 100 µA at the VDD pin in standby. External NTC divider adds board current (D-005). |
 | Modes | Defrost / Reheat / Bagel | None — excluded until the basic timer, temperature input and hold-down driver are verified (CLAUDE.md) |
 
 **PT8A2515** — same family, "Simple Timer", document 2013-07-0010

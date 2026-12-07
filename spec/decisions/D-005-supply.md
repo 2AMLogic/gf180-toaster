@@ -17,9 +17,8 @@ unstated — and the standby budget interacts with the oscillator choice
 1. **5 V ± 10 % single rail** (pre-ratification value). Matches the
    appliance context: the low-voltage supply is an external board rail; the
    commercial comparison part runs 3.5–5.5 V, typ 5.0 V.
-2. **3.3 V single rail.** Cheaper logic, but the hold-down driver loses the
-   6 V device headroom (D-003) for no functional gain, and the solenoid-hold
-   budget tightens for nothing.
+2. **3.3 V single rail.** The lower gate overdrive increases the output
+   device width needed for the same sink current and VOL.
 3. **Wide-range 3.0–5.5 V.** The stretch, not the target: wide-range biasing
    and a lower BOR window are unverified cost before the basic timer works.
 4. **Dual rail** (5 V + 3.3 V). Two pins for power on an 8-pin part.
@@ -29,13 +28,24 @@ unstated — and the standby budget interacts with the oscillator choice
 Row 1 kept: 5 V ± 10 % (4.5–5.5 V), fallback 5 V ± 5 % (a regulated rail
 assumed), stretch 3.0–5.5 V single rail.
 
-Row 11 kept: ≤ 100 µA standby with the lever up (fallback ≤ 250 µA, stretch
-≤ 20 µA). The standby path powers only the POR/BOR supervisor and the lever
-monitor — the timing oscillator and its RSET bias are gated off (D-001) —
-which is what makes the budget reachable. The comparison part publishes
-≤ 500 µA while running and no standby figure at all, so this bound is not
-benchmarked against a published number; it is set by what the supervisor
-circuitry needs.
+Row 11 keeps the ≤ 100 µA target, ≤ 250 µA fallback and ≤ 20 µA stretch.
+All three apply to steady current entering the IC's VDD pin with the lever
+up. Budget for the POR/BOR supervisor, lever monitor, retention and all
+leakage. Gate both oscillators, the RSET excitation, trim sensing and NTC
+readout in standby. The comparison part publishes ≤ 500 µA running under
+an unloaded-output condition. It provides no equivalent lever-up figure.
+
+Insert an ammeter only in the branch feeding pin 8. Tie GND to the return,
+leave LEVER_N open on its internal pull-up, ground TEST, leave NC open,
+connect the set resistor from RSET to GND and keep DRV off with its rated load on the
+board branch. Feed the top of the D-002 divider from the same supply
+upstream of the pin ammeter. Connect its tap to NTC. After POR and after
+a completed run, wait for standby to settle. Sweep supply, temperature,
+process, RSET and the NTC tap including opens and shorts. Record pin IDD,
+divider-branch current including input loading, and total board current.
+With ideal input impedance the divider draws `VDD/(R_NTC + R_slope)`.
+At 5 V and 10 kΩ per leg that contributes 250 µA, so a chip at the target
+limit brings these two branches alone to 350 µA.
 
 Row 10 concrete: brown-out reset at ≈ 2.7 V falling with ≥ 150 mV
 hysteresis; below the threshold the hold is released and stays released
@@ -49,7 +59,8 @@ threshold is a corner-grid measurement (verification below).
 
 ## Rejected alternatives
 
-- Option 2: driver headroom lost for no functional gain.
+- Option 2 gives up driver gate overdrive. Qualifying the 3.0 V stretch
+  likewise requires a sink-current and VOL sweep at the lower gate voltage.
 - Option 3 as target: wide-range biasing is unverified cost; kept as stretch.
 - Option 4: two power pins on an 8-pin part is a non-starter.
 
@@ -71,6 +82,11 @@ threshold is a corner-grid measurement (verification below).
   running, operating temperature 0–85 °C.
 - gf180mcu PDK, <https://gf180mcu-pdk.readthedocs.io/en/latest/> (accessed
   2026-11-19): 3.3v/6v device families bound the rail choices.
+- The GF180 5 V digital library includes 4.50 V slow, 5.00 V typical and
+  5.50 V fast Liberty characterizations. These support the target digital
+  supply choice. The degraded-band watchdog requires separate qualification.
+  [7-track 5 V library](https://github.com/google/globalfoundries-pdk-libs-gf180mcu_fd_sc_mcu7t5v0/tree/43beb45e4d323a76239de436db2df6732e9a689b/liberty)
+  (accessed 2026-12-07).
 
 ## Verification
 

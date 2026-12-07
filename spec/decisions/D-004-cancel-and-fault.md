@@ -26,36 +26,80 @@ invariants of the part and carry a single required value each.
 
 ## Decision (kept, safety semantics added)
 
-Option 2. One pin (LEVER_N, pin 5, internal pull-up, active low): assertion
-below the decode-hysteresis floor starts a valid run; release (high) is the
-cancel condition. Row 6 kept: hold released within 50 ms of the cancel
-condition asserting (100 ms fallback, 10 ms stretch), measured to zero coil
-current.
+Choose option 2. LEVER_N (pin 5) has an internal pull-up. A stable low
+for 10 ms plus a valid RSET decode qualifies a start. A return to high
+cancels. Use a Schmitt input and an independent release path that operates
+with the main oscillator stopped. At target, qualify high after 5 ms
+continuously above VIH. A shorter pulse can bounce and restarts the filter.
+Budget another 5 ms for threshold, filter tolerance, synchronization and
+driver turn-off. Measure the full 50 ms from the leading VIH crossing
+of the qualifying high, including the qualification interval.
+
+| Profile | From LEVER_N crossing to switch off, including debounce | From switch off to winding current ≤ 0.10 mA | Total |
+|---|---:|---:|---:|
+| Target | ≤ 10 ms | ≤ 40 ms | ≤ 50 ms |
+| Fallback | ≤ 10 ms | ≤ 90 ms | ≤ 100 ms |
+| Stretch | ≤ 2 ms (1 ms high qualification) | ≤ 8 ms | ≤ 10 ms |
+
+D-003 defines the coil, clamp and measurement. Once released, the hold
+latches off. Re-arm on a qualified high followed by a new qualified low,
+so bounce or a lever held down after timeout cannot restart the timer.
+BOR overrides the filter and immediately commands the driver off.
 
 Safety invariants, one per pre-ratification gap:
 
-- **Power-on (row 7):** hold-down released from POR release until a valid
-  start — lever down, browning level decoded, no NTC fault latched. The
+- **Power-on (row 7):** hold-down released until calibration is loaded,
+  the lever is qualified low and RSET is decoded. A lever already down at
+  power-up can qualify after POR. An open or shorted NTC permits that
+  start at the full selected time. The
   comparison part states the same property for its relay: "Power on reset
   circuit ... will reset all the logic circuit and the timer; it will clear
   all output pins when power on."
-- **NTC fault (row 8):** open or shorted NTC disables compensation and the
-  selected time stands (D-002); the run still ends by the max-time limit.
+- **NTC fault (row 8):** an open or short before start or during hold
+  disables compensation for the rest of that run. Set the deadline to
+  the original start plus the selected time. Elapsed time keeps counting
+  and the watchdog keeps its original deadline. A fault after release
+  cannot reassert hold. Re-evaluate the sensor at the next valid start.
 - **Max-time limit (row 9):** any hold ends by 1.25 × the maximum settable
   time — 300 s at the target range — regardless of timing-core state,
-  including a counter that is stuck, running fast, or corrupted. The
-  ceiling runs on its own time base, independent of the timing core, and
-  that time base carries its own error budget: its worst-case behaviour is
-  specified over the full supply range from 5.5 V down to BOR (row 10), so
-  the bound holds through the degraded band where row 3's accuracy does not
-  apply (see the supply-sag reconciliation in the spec README). Fallback:
-  fixed 300 s absolute ceiling. The comparison part ships an analogous
+  including a stalled clock or corrupted count. Arm a separate relaxation
+  oscillator, counter and latched driver inhibit at the start of hold. Use
+  a separate bias, timing capacitor and factory trim referenced to tester
+  time. RSET, the main clock, counter writes and NTC events cannot reload
+  or gate the watchdog. The comparison part ships an analogous
   monitor ("Relay output disable without external oscillator").
 - **Supply loss (row 10):** hold released when VDD falls below the
   brown-out threshold (≈ 2.7 V falling, hysteresis ≥ 150 mV — threshold
   specified once, in D-005); the released state persists until a valid
   start. With the supply gone the low-side driver is off and the coil
   de-energizes — release is the unpowered state, not an active drive.
+
+### Watchdog trip window
+
+Use a 1024 Hz nominal watchdog clock and a 19-bit counter. The target
+and fallback trip at 286,720 ticks and the stretch at 358,400 ticks.
+The ±5 % elapsed-time allowance from hold assertion to watchdog inhibit
+includes 1 % for period error after trim at 5 V and 25 °C, 3.8 % for the combined
+change across voltage and temperature with that code, and 0.2 % for
+startup, count phase and propagation. All three use nominal trip time as
+the denominator. Verify the watchdog logic as well as its oscillator at
+the lowest pre-BOR supply.
+Reserve a further 0.10 s from inhibit through driver turn-off to zero
+winding current. The following limits apply at −10 to +85 °C and from
+5.5 V down to the actual falling BOR threshold on each die.
+
+| Range and ceiling | Longest normal time at +5 % (+10 % fallback accuracy) | Nominal trip | Earliest–latest inhibit | Latest physical release |
+|---|---:|---:|---:|---:|
+| Target, 240 s maximum, 300 s ceiling | 252 s (264 s) | 280 s | 266–294 s | 294.10 s |
+| Fallback, 180 s maximum, fixed 300 s ceiling | 189 s (198 s) | 280 s | 266–294 s | 294.10 s |
+| Stretch, 300 s maximum, 375 s ceiling | 315 s (330 s) | 350 s | 332.5–367.5 s | 367.60 s |
+
+Thus an uncompensated slow run finishes before the earliest watchdog
+trip. Select the 375 s ceiling together with the 300 s stretch range.
+In the degraded band below 4.5 V the main timer may miss its accuracy
+target. The watchdog must still meet both limits as VDD sags, dwells or
+recovers above BOR. A crossing below BOR releases the hold immediately
+through the supply-loss path. Recovery alone cannot restart that hold.
 
 ## Rejected alternatives
 
@@ -66,9 +110,8 @@ Safety invariants, one per pre-ratification gap:
 
 ## Consistency with other groups
 
-- 1.25 × 240 s = 300 s (row 9 vs. row 2's target range): the ceiling is
-  consistent with the target range by construction; if the stretch range is
-  adopted the ceiling moves to 375 s with it.
+- The watchdog trim is fixed per die. Verify its trip window with the
+  main timing core stopped and with both clocks at opposing extremes.
 - Row 10's threshold lives in D-005 (supply) so BOR and POR thresholds are
   specified once; this record owns the behaviour, D-005 owns the number.
 
@@ -82,9 +125,12 @@ Safety invariants, one per pre-ratification gap:
 
 ## Verification
 
-Power-on and release sequencing in cocotb (POR sweep, lever-gated start,
-cancel-to-zero-current bound); randomized runs plus counter-corruption and
-oscillator-stall injection against the row 9 ceiling in cocotb; ceiling
-time-base error across the ngspice supply grid down to BOR (`klt sim`), so
-the 300 s bound is checked through the degraded band, not only the target
-range; BOR threshold and hysteresis sweep in ngspice via `klt sim`.
+In cocotb cover power-up with the lever low and NTC valid/open/short,
+faults and recovery during and after a shortened run, lever bounce around
+both dwell times, and cancel with a stalled main clock. Combine the
+worst logic delay with the D-003 ngspice winding-current waveform. Corrupt
+and stall the main counter at both ends of the watchdog window. In ngspice
+sweep the independent oscillator with fixed per-die trim over MOS, resistor
+and MIM corners, temperature, mismatch and VDD ramps and plateaus down to
+BOR. Check both early truncation and late release, plus release and re-arm
+on a BOR crossing.

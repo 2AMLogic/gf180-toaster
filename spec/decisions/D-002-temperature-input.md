@@ -36,11 +36,17 @@ never extends. The slope resistor is chosen at board build time by the
 selection rule below; the chip guarantees the transfer is bounded and
 monotonic, so the same board part always yields the same compensation.
 
-Fault semantics (row 8): an open NTC leaves the tap pulled to GND by the
-slope resistor; a shorted NTC pulls the tap to VDD. Both fall outside the
-comparator window (edges at ≈ 15 % and ≈ 85 % of VDD); compensation is
-disabled and the selected time stands, still bounded by the max-time limit
-(row 9, D-004).
+The divider draws board current even when the chip sleeps. At 5 V with
+10 kΩ in each leg the tap is at half supply and the board draws 250 µA
+through the divider. D-005 measures the chip and divider on separate
+supply branches.
+
+An open NTC leaves the tap at GND. A shorted NTC pulls it to VDD. Both
+cross the window edges (≈ 15 % and ≈ 85 % of VDD). Either fault at start
+permits a run with zero shortening. During hold, latch zero shortening
+for the rest of that run and use the uncompensated deadline measured
+from its original start. Sensor recovery takes effect at the next start.
+Cancel, BOR, prior release and watchdog expiry all take priority (D-004).
 
 Window-vs-cavity reconciliation: a hotter cavity lowers the NTC's
 resistance and raises the tap, so the hot end of the compensation span
