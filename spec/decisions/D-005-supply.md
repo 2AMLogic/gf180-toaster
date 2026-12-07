@@ -39,14 +39,17 @@ an unloaded-output condition. It provides no equivalent lever-up figure.
 
 Insert an ammeter only in the branch feeding pin 8. Tie GND to the return,
 leave LEVER_N open on its internal pull-up, leave NC open, run the test
-once with TEST open and once with TEST grounded (both must meet the limit
-and enter normal mode; the fallback profile adds TEST strapped to LEVER_N),
-connect the set resistor from RSET to GND and keep DRV off with its rated load on the
-board branch. Feed the top of the D-002 divider from the same supply
-upstream of the pin ammeter. Connect its tap to NTC. After POR and after
-a completed run, wait for standby to settle. Sweep supply, temperature,
-process, RSET and the NTC tap including opens and shorts. Record pin IDD,
-divider-branch current including input loading, and total board current.
+once with TEST open and once with TEST grounded. Both must meet the limit
+and enter normal mode. The fallback profile adds a run with TEST strapped
+to LEVER_N. Connect the set resistor from RSET to GND and keep DRV off
+with its rated load on the board branch. With the strap fitted, include the
+pull-up to pull-down current in pin IDD and require the D-006 high-level
+margin on every sample used to check the fallback ≤ 250 µA limit. Feed the
+top of the D-002 divider from the same supply upstream of the pin ammeter.
+Connect its tap to NTC. After POR and after a completed run, wait for
+standby to settle. Sweep supply, temperature, process, RSET and the NTC
+tap including opens and shorts. Record pin IDD, divider-branch current
+including input loading, and total board current.
 With ideal input impedance the divider draws `VDD/(R_NTC + R_slope)`.
 At 5 V and 10 kΩ per leg that contributes 250 µA, so a chip at the target
 limit brings these two branches alone to 350 µA. The D-002 reference

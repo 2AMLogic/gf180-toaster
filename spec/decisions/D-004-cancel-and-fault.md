@@ -46,6 +46,19 @@ latches off. Re-arm on a qualified high followed by a new qualified low,
 so bounce or a lever held down after timeout cannot restart the timer.
 BOR overrides the filter and immediately commands the driver off.
 
+For the D-006 fallback strap, power up with the lever released and TEST
+connected to LEVER_N. Verify normal-mode entry, driver off and a qualified
+lever high after POR. Press the lever with a valid RSET and verify that
+the winding energizes. Stop the main clock during hold and open the lever
+contact. Let the connected pulls, leakage and capacitance determine the
+voltage rise. Require a rising trip crossing followed by at least 5 ms
+continuously above the trip. Measure the time from contact opening to
+the crossing. Apply the fallback profile to the leading crossing of the
+qualifying high. The switch must turn off within 10 ms and the D-003
+winding current must fall to ≤ 0.10 mA within 100 ms of that crossing.
+Verify that the hold stays released with the lever up and the controller
+stays in normal mode.
+
 Safety invariants, one per pre-ratification gap:
 
 - **Power-on (row 7):** hold-down released until calibration is loaded,

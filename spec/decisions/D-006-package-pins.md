@@ -46,11 +46,23 @@ Pin list (source of truth for the bondpad map and LVS):
 | 7 | NC | — | Reserved, no internal connection |
 | 8 | VDD | P | Supply, 4.5 V–5.5 V (D-005) |
 
-TEST default: the pin has an internal pull-down, so a board that leaves it
-open and one that grounds it both select normal mode. Its pull-down current
-when driven high (the fallback strap to LEVER_N, lever up) is part of the
-row 11 budget in every wiring. D-005 tests standby with TEST open and with
-TEST grounded.
+TEST has an internal pull-down. Open, grounded and fallback-strapped
+wiring must all boot in normal mode. Factory entry requires TEST driven
+high and LEVER_N held low concurrently for 10 ms after POR release.
+Use nonoverlapping voltage ranges for these two entry conditions across
+corners so a shared pad voltage cannot qualify both, including during
+power ramps and lever transitions. TEST can drive its pad only after
+factory entry.
+
+With the fallback strap fitted and the lever open, the LEVER_N pull-up
+works against the TEST pull-down and leakage on the shared node. Require
+the settled voltage to exceed that sample's LEVER_N rising Schmitt trip by
+at least 150 mV for every corner. Compute the margin as
+`V(strap, lever open) − V(LEVER_N rising trip)`. The 150 mV is reserved
+for noise after the pull and leakage tolerances. The same samples must
+meet the fallback standby pin-current limit in D-005. For example, two
+100 kΩ pulls at 5 V give 2.5 V with no leakage and draw 25 µA. With a
+3.5 V rising trip, the margin is −1.0 V and the node cannot qualify high.
 
 Supplies sit at the package ends (pins 1 and 8) — this spec's own choice,
 for a clean bondpad map and a symmetric pinout. No convention precedent is
@@ -106,6 +118,23 @@ review owns it.
 
 ## Verification
 
-Bondpad/pin map in LVS via `klt` (names, directions, count); pin-map
-behaviour in cocotb (pull-ups present, TEST open and grounded both enter normal mode with standby
-and boot checked in each, test entry only via TEST).
+Check bondpad names, directions and count in LVS via `klt`. In ngspice
+(`klt sim`), sweep the pull-up and pull-down strengths, both pads' leakage,
+board and open-switch leakage, lever contact resistance, the 4.75–5.25 V
+fallback supply range, temperature (−10 °C to +85 °C), process and mismatch.
+Measure the settled lever-up voltage and the rising Schmitt trip on the
+same sample. Check the minimum 150 mV margin, a qualified low with the
+lever down, and pin IDD as in D-005. Capture the shared-node transitions
+and input events during power ramps and lever press, bounce and release.
+With the D-003 load connected, measure the winding current during the
+D-004 lift sequence on the same corners. Measure the factory-entry
+thresholds with TEST driven independently on the unstrapped board.
+
+Replay the corner input events in cocotb to check boot, test-entry
+qualification and driver commands. Boot with TEST open, grounded and
+strapped to LEVER_N. With the strap fitted, use the released-lever
+power-up, valid start and lift sequence in D-004. Check that TEST stays
+in input mode throughout and the controller stays in normal mode. With
+the strap removed, check that driving TEST high with LEVER_N high leaves
+the controller in normal mode, and that the qualified factory-entry
+sequence enters test mode.
