@@ -42,17 +42,50 @@ jobs:
 
       # The one place CI reads a pin (issue #30): klt_install and the
       # open_pdks revision are published as KLT_INSTALL and OPEN_PDKS_REV
-      # for the steps below. A pin that cannot be read fails here, before
-      # anything is installed; the smoke runners still verify the installed
-      # tools against the pins independently.
+      # for the steps below. Both documents go through the loaders the
+      # smoke runners themselves use (issue #42) -- load_pin() from
+      # layout/toolchain_pin.py and load_pins() from
+      # sim/harness/toolchain.py -- so a pin the runners would refuse (a
+      # bootstrap placeholder, a duplicate key) fails here, before
+      # anything is installed, and neither value is published unless both
+      # were read. The smoke runners still verify the installed tools
+      # against the pins independently.
       - name: Read toolchain pins
         run: |
-          KLT_INSTALL="$(python3 -c 'import json; print(json.load(open("layout/toolchain.json"))["klt_install"])')"
-          OPEN_PDKS_REV="$(python3 -c 'import json; print(json.load(open("sim/toolchain.json"))["pdk_version"].split()[1])')"
-          {
-            echo "KLT_INSTALL=$KLT_INSTALL"
-            echo "OPEN_PDKS_REV=$OPEN_PDKS_REV"
-          } >> "$GITHUB_ENV"
+          python3 - <<'PY' >> "$GITHUB_ENV"
+          import sys
+
+          sys.path.insert(0, "layout")
+          sys.path.insert(0, "sim")
+          from harness.toolchain import PinsError, load_pins
+          from toolchain_pin import ToolchainError, load_pin
+
+
+          def fail(message):
+              print(f"error: {message}", file=sys.stderr)
+              sys.exit(1)
+
+
+          try:
+              klt_install = load_pin()["klt_install"]
+              pdk_version = load_pins().get("pdk_version")
+          except (ToolchainError, PinsError) as exc:
+              fail(f"{exc}\nFix the pin file named above; nothing was installed.")
+
+          if not pdk_version:
+              fail(
+                  "sim/toolchain.json pins no pdk_version -- CI installs "
+                  "the PDK at that revision"
+              )
+          parts = pdk_version.split()
+          if len(parts) < 2:
+              fail(
+                  f"sim/toolchain.json: pdk_version {pdk_version!r} names no "
+                  "revision after its marker"
+              )
+          print(f"KLT_INSTALL={klt_install}")
+          print(f"OPEN_PDKS_REV={parts[1]}")
+          PY
 
       - name: make test-unit
         run: |
