@@ -79,8 +79,9 @@ faulted: 0.30, 0.50 and 0.70 VDD all read "in window" yet need 240, 180 and
 - **Converter.** The NTC and RSET taps share one 10-bit successive-approximation
   converter with a resistor ladder referenced to VDD (D-001, D-006).
   Its ideal code is `k = clamp(floor(1024 × f + 0.5), 0, 1023)`.
-  One LSB is 1/1024 of VDD. D-001 sets the resolution and the tighter
-  transfer requirement for RSET.
+  One LSB is 1/1024 of VDD. The NTC law uses the raw code and its error
+  budget below includes converter offset. Only the RSET decoder applies
+  the stored offset correction to meet D-001's tighter transfer requirement.
 - **When.** One conversion after the 10 ms low qualification and the RSET
   decode, with at least 1 ms of settling for the source impedance
   (slope resistor in parallel with the NTC, up to 20 kΩ), then

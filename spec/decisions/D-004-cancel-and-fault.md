@@ -132,13 +132,14 @@ The watchdog oscillator uses its own copy of the D-001 sloped-tap bias,
 so its temperature term is the D-001 itemization: 2.77 % over −10…+85 °C
 after a 25 °C trim (film-to-bias ratio 1.42 % with the film's quadratic
 coefficient included, MIM bounded at 0.15 %, sloped-tap error 0.6 %,
-comparator drift 0.6 %). The MIM coefficient is
-bounded by the D-001 assumption (typical 18.8 ppm/K scaled by 1.248), not a
-published maximum. The watchdog's own capacitor is covered by the D-001
-independent `c_tc1` sweep and by the same forced-current probe measurement
-on its own oscillator (two forced currents, 25 °C and 85 °C). The
-watchdog's temperature budget is accepted only if both give a coefficient at
-or below 25 ppm/K. That leaves 1.03 % for supply across 5.5 V
+ramp swing and switching delay together 0.6 %). Run D-001's independent
+`c_tc1` sweep on the watchdog. At wafer probe select the watchdog's own
+capacitor and measure charge between the same two ramp voltages at each
+temperature, at both forced currents. Relative to 25 °C, the drift magnitude
+including uncertainty must fit 0.150 % at 85 °C and 0.0875 % at −10 °C.
+Apply D-001's swing and delay check using the watchdog's waveforms and
+nominal period. Restore its normal bias and verify the 2.77 % total on
+this clock with its own trim frozen. That leaves 1.03 % for supply across 5.5 V
 down to the 2.65 V design floor, a 2:1 span. The sibling gf180-rcosc
 measured −2.07 % / +1.17 % for ±10 % of VDD, about 3.2 % per 20 % of
 rail ([budget](https://github.com/2AMLogic/gf180-rcosc/blob/fbee4fc3/README.md#L92-L95)).

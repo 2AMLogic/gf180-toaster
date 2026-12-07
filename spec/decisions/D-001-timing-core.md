@@ -71,8 +71,12 @@ by 1024. Allow ±1 % for the board resistance over temperature, including
 potentiometer wiper error and drift.
 
 Require the unloaded tap to stay within 0.18–0.82 VDD over the full board
-range, process and temperature. At nominal Rref the endpoints are 0.239
-and 0.758. Keep the probe calibration frozen over the operating range.
+range, process and temperature. With the ±1 % board tolerance, the 474.7 kΩ
+high endpoint requires Rref ≥ 474.7 × 0.18/0.82 kΩ, and the 46.53 kΩ low
+endpoint requires Rref ≤ 46.53 × 0.82/0.18 kΩ. This gives an operating
+window of about 104.20–211.97 kΩ for the complete reference resistor.
+At nominal settings and Rref the tap endpoints are 0.239 and 0.758.
+Keep the probe calibration frozen over the operating range.
 
 - Rounding to the nearest code contributes at most 1/2048 of VDD. Allow a
   further 0.0005 of VDD for residual offset, gain, nonlinearity, input
@@ -217,7 +221,7 @@ block's results.
 | Film and sloped bias, as a ratio R(T)/R25 over 1 + α(T−25), with TCR1 at its limits and TCR2 = +2.51e-6 /K². Hot: tap 0.9478, film 0.937036–0.961036, so −1.14 % to +1.40 %. Cold: tap 1.03045, film 1.031075–1.045075, so +0.06 % to +1.42 % | exact ratio, not a linear ppm/K × K product | 1.42 % |
 | MIM TC1 | bounded 23.5 ppm/K × 60 K = 0.141 % (typical alone is 18.8 × 60 = 0.113 %); the pinned model's own coefficient is 14.6 ppm/K | 0.15 % |
 | Sloped-tap error: slope tolerance (the film curvature is itemized in row 1, not here) | allocation, unmeasured | 0.60 % |
-| Comparator and threshold delay drift | allocation, unmeasured | 0.60 % |
+| Change in ramp swing and switching delay | allocation for their combined effect on period, unmeasured | 0.60 % |
 | **Total** | | **2.77 %** |
 
 For comparison, a linear tap with α = −1000 ppm/K (the earlier choice) gives
@@ -257,22 +261,37 @@ replace it:
    The result is the period change per ppm/K of capacitor coefficient, and
    the largest `c_tc1` for which the 2.77 % total still holds. The assumption
    is accepted only if that largest value is at least 23.5 ppm/K.
-2. **Probe characterization on real dice.** A TEST mode (the existing
-   factory function; D-006) switches the charging current to a
-   tester-forced current and the ramp swing to the flat tap, bypassing the
-   R/Vref path. The period is `T = C × ΔV / I + t_d`, where `t_d` is the
-   comparator delay. Measure it at two forced currents (I and 2I)
-   at 25 °C and a second probe temperature (85 °C) on a sample of dice per lot. The
-   two currents separate the `C × ΔV / I` term (capacitor and ΔV tap) from
-   the fixed comparator delay `t_d`. Because the current is forced, the
-   resistor and the sloped tap drop out. The measured capacitor term replaces
-   the 23.5 ppm/K assumption, and the same measurement is made on the
-   watchdog's own capacitor and carried into the D-004 budget. A second
-   probe temperature on a sample is a test-time cost accepted by this
-   decision; it is not run on every die.
+2. **Wafer-probe measurement on each clock.** On a sample of dice per lot,
+   trim once at 5 V and 25 °C. Use TEST (D-006) to select the main clock,
+   then the watchdog. At 5 V, repeat at 25, −10 and 85 °C with the same
+   trim. For each clock force its nominal charging current and then twice
+   that current. Capture the ramp voltage, the comparator trip reference
+   and the current-switch edges with high-impedance wafer probes.
 
-Resistor-plus-bias drift is then isolated by running the normal path at the
-same temperatures and subtracting the capacitor and delay terms.
+   Choose two calibrated voltages inside the uninterrupted charging ramp
+   at all three temperatures. Use the same voltages for both currents.
+   Integrate the net charging current between those crossings to obtain
+   charge `Q`, and calculate `C = Q/(V₂ − V₁)`. Account for leakage and
+   probe loading in the charge and capacitance estimates. The crossings
+   occur before the comparator switches, so a change in switching delay
+   cannot change the integration interval at a given ramp slope.
+   For each die, clock and current, require
+   `|C(T)/C(25 °C) − 1|` plus its measurement uncertainty to be at most
+   0.150 % at 85 °C and 0.0875 % at −10 °C (25 ppm/K over each interval).
+
+   For the swing and delay allocation, record the voltage at ramp start
+   and at the comparator input crossing. Time the rest of the cycle from
+   that crossing to the next ramp start, marking the current-switch edge
+   so propagation delay and reset time are visible at each slew. In TEST
+   mode measure a 25 °C charge-versus-voltage trace spanning all observed
+   start and trip voltages. For each temperature and current, calculate a
+   period using the charge between its measured endpoints on that reference
+   trace divided by the forced current, plus its measured delay and reset
+   time. This holds capacitance fixed while allowing swing and delay to vary.
+   At nominal current the absolute change from the 25 °C result plus
+   uncertainty must fit 0.60 % of the clock's nominal period. Record the
+   doubled-current result separately. Finally restore the normal bias and
+   verify the 2.77 % total period-change limit with the trim frozen.
 
 ## Rejected alternatives
 

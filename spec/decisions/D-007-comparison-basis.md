@@ -69,10 +69,10 @@ the 6-pin stretch (D-006).
 
 ## Cold-start browning range
 
-The reference load for row 2 is two room-temperature slices of plain white
-sandwich bread in a two-slot pop-up toaster, one slice per slot. Use bread
-from one loaf and let the toaster and sensor return to 25 ± 1 °C before each
-run. The D-002 reference divider puts the sensor at the cold end of the
+Use two room-temperature slices of unfrozen plain white sandwich bread from
+one loaf, one slice per slot of a two-slot pop-up toaster. Each setting is
+a first-batch test. Let the toaster and sensor return to 25 ± 1 °C before
+each run. The D-002 reference divider puts the sensor at the cold end of the
 compensation curve. Record the slice thickness and compare both faces with
 agreed light-through-dark reference photos. Test all 12 settings and record
 the actual hold duration and the resulting shade. Check the darkest usable
@@ -90,7 +90,7 @@ make: this record does not extend the maximum and does not claim the load
 has been qualified. No appliance bench has been run, so 240 s stays a
 proposed value until the decision is made and, if it keeps 240 s, the
 reference-load result exists. If the decision extends the range, D-001,
-D-004's watchdog table and the README table are revised together. This evaluates a first batch of unfrozen sandwich bread in the reference appliance.
+D-004's watchdog table and the README table are revised together.
 
 GearLab measured medium-shade cycles of 2.0–3.3 minutes (120–198 s) in
 its published comparison. Its method describes tests with plain white
