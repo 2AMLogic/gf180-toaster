@@ -193,6 +193,9 @@ both endpoint margins against the measured thresholds, monotonic shortening
 and cut error within ±2 percentage points of selected time at every corner.
 Measure converter transfer (offset, nonlinearity, source-impedance and
 supply sensitivity) and check it against the ±1.25 point NTC input budget.
+Run a Monte Carlo campaign (mismatch and component tolerance, per the row 4
+statistical classification) over the converter transfer and the cut error
+at the supply limits, and report the spread against the ±2 point limit.
 Test open and short at both supply limits and across the chip corners.
 In cocotb inject both faults before start and during a shortened run.
 Verify that the full selected time is measured from the original start

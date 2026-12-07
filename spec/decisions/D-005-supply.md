@@ -113,6 +113,10 @@ IDD. In ngspice use falling and rising supply ramps across the MOS,
 resistor and MIM corners, −10 °C to +85 °C and mismatch. Sweep ramp
 rates and include plateaus bracketing each trip. Record both trip voltages
 and their difference for each sample, and enforce all three limits above.
+Row 10 (both BOR trips and per-die hysteresis) and row 11 (pin IDD on the
+standby test grid) are statistical: run a Monte Carlo campaign with
+mismatch, in addition to the corner grid, and report the trip, hysteresis
+and IDD distributions against the row limits.
 With the main clock stopped, check that falling BOR commands DRV off.
 In cocotb drive the measured reset events for a BOR dip and complete power
 loss. Keep the lever low through supply recovery and trim reload, verify

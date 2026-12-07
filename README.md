@@ -59,7 +59,7 @@ target/fallback/stretch values. Per-row verification methods are in the spec.
 | Parameter | Target | Fallback | Stretch |
 |---|---|---|---|
 | Supply voltage | 5 V ± 10 % (4.5 V–5.5 V), external low-voltage supply | 5 V ± 5 % (regulated rail assumed) | 3.0 V–5.5 V single rail |
-| Browning time range | 20 s–240 s in 20 s steps (12 levels), set by one external resistor or potentiometer on RSET (47 kΩ–470 kΩ; a potentiometer must hold ±1 % over temperature, D-001) | 40 s–180 s in 20 s steps (8 levels), same RSET interface | 10 s–300 s in 10 s steps (30 levels) |
+| Browning time range | 20 s–240 s in 20 s steps (12 levels), set by one external resistor or potentiometer on RSET (47 kΩ–470 kΩ; a potentiometer must hold ±1 % over temperature, D-001) | 40 s–180 s in 20 s steps (8 levels), same RSET interface | 10 s–300 s in 10 s steps (30 levels), held out until D-001's Rref drift-cancellation decision closes its decode margin (−5.33 / −2.81 pts at the 30-level edges) |
 | Timing accuracy | ± 5 % of selected time over −10 °C to +85 °C and the target supply range | ± 10 % under the same conditions | ± 2 % |
 | Temperature compensation | Time shortened from an external NTC (10 kΩ at 25 °C class) with the compensation strength set by one board resistor; reduction is linear in the NTC tap fraction, 0 % at or below 0.30 VDD and 50 % at or above 0.70 VDD, sampled once at start (D-002); compensation never extends the time | Reduction span 0–25 % | Proportional compensation, no quantization |
 | Hold-down output | Low-side driver sinking ≥ 50 mA at VOL ≤ 0.6 V across corners, for a holding solenoid or an external transistor; external coil clamp mandatory | ≥ 30 mA sink; external transistor mandatory above that | ≥ 150 mA sink |

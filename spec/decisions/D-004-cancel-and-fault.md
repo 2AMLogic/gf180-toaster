@@ -46,6 +46,18 @@ latches off. Re-arm on a qualified high followed by a new qualified low,
 so bounce or a lever held down after timeout cannot restart the timer.
 BOR overrides the filter and immediately commands the driver off.
 
+Time bases for the release path. The 5 ms qualification and the 10 ms
+switch-off bound are timed by the main clock while it runs. No timer survives
+both oscillators stopping, so the degraded release names none: with the main
+oscillator and the watchdog both stopped, the first VIH crossing of the
+Schmitt input sets an unclocked, level-sensitive release latch that turns the
+driver off directly, with no qualification interval. Bounce can therefore
+only release, never hold, and the latch stays set until the fresh re-arm
+above. The 10 ms bound in the table then reduces to Schmitt, latch and
+driver delay (verified in ngspice at 4.5 V and −10 °C, and across the
+degraded supply band). The same unqualified path serves the lever-up
+standby entry (D-005), where both oscillators are gated off by design.
+
 For the D-006 fallback strap, power up with the lever released and TEST
 connected to LEVER_N. Verify normal-mode entry, driver off and a qualified
 lever high after POR. Press the lever with a valid RSET and verify that
@@ -86,7 +98,7 @@ Safety invariants, one per pre-ratification gap:
   second reference. A power-good monitor on the core output and the
   regulated local rail commands the driver off through the independent
   release path (the same path as cancel, which works with both oscillators
-  stopped) whenever either leaves its window. The hold then stays
+  stopped and is unclocked, see "Time bases for the release path") whenever either leaves its window. The hold then stays
   released until a fresh re-arm. A reference failure therefore releases the coil
   instead of holding it with no ceiling. cocotb injects a power-good loss
   at every point of a run (before start, early, past the earliest watchdog
