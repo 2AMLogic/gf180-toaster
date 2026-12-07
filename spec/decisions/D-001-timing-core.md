@@ -82,7 +82,7 @@ access uses wafer probe and the existing TEST function.
 
 The 22-bit elapsed-tick counter compares against `selected seconds × 8192`
 before compensation. One 20 s step is 163,840 ticks, 240 s is 1,966,080
-and 300 s is 2,457,600. Round a compensated count down to a whole tick.
+and 300 s is 2,457,600. Round a compensated count down to a whole tick, using the D-002 linear law.
 The row 3 test disables shortening and measures from the start of hold.
 
 | Worst-case contribution to base time, relative to nominal | Target allowance |

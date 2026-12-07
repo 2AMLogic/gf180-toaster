@@ -61,15 +61,15 @@ target/fallback/stretch values. Per-row verification methods are in the spec.
 | Supply voltage | 5 V ± 10 % (4.5 V–5.5 V), external low-voltage supply | 5 V ± 5 % (regulated rail assumed) | 3.0 V–5.5 V single rail |
 | Browning time range | 20 s–240 s in 20 s steps (12 levels), set by one external resistor or potentiometer on RSET (47 kΩ–470 kΩ) | 40 s–180 s in 20 s steps (8 levels), same RSET interface | 10 s–300 s in 10 s steps (30 levels) |
 | Timing accuracy | ± 5 % of selected time over −10 °C to +85 °C and the target supply range | ± 10 % under the same conditions | ± 2 % |
-| Temperature compensation | Time shortened from an external NTC (10 kΩ at 25 °C class) with the compensation strength set by one board resistor; reduction span 0–50 % of selected time; compensation never extends the time | Reduction span 0–25 % | Proportional compensation, no quantization |
+| Temperature compensation | Time shortened from an external NTC (10 kΩ at 25 °C class) with the compensation strength set by one board resistor; reduction is linear in the NTC tap fraction, 0 % at or below 0.30 VDD and 50 % at or above 0.70 VDD, sampled once at start (D-002); compensation never extends the time | Reduction span 0–25 % | Proportional compensation, no quantization |
 | Hold-down output | Low-side driver sinking ≥ 50 mA at VOL ≤ 0.6 V across corners, for a holding solenoid or an external transistor; external coil clamp mandatory | ≥ 30 mA sink; external transistor mandatory above that | ≥ 150 mA sink |
 | Cancel input | Hold released within 50 ms of LEVER_N crossing high on a qualifying cancel (zero coil current ≤ 0.10 mA on the D-003 load) | Within 100 ms | Within 10 ms |
-| Power-on state | Hold-down released from POR release until a valid start (lever down, browning level decoded) | — | — |
+| Power-on state | Hold-down released from POR release until a valid start: a qualified lever high followed by a new qualified low, with the browning level decoded. A lever already low at power-up does not start (D-004) | — | — |
 | NTC fault behaviour | Open or shorted NTC disables compensation; the selected time stands; the max-time limit still applies | — | Fault class readable on TEST |
 | Max-time limit | Any hold ends by 1.25 × the maximum settable time (300 s at target range) regardless of timing-core state | Fixed 300 s absolute ceiling | Ceiling follows the stretch range (375 s) |
-| Supply-loss behaviour | Hold released when VDD falls below the brown-out threshold (≈ 2.7 V falling, hysteresis ≥ 150 mV); released until a valid start | — | — |
+| Supply-loss behaviour | Hold released when VDD falls below the brown-out threshold (≈ 2.7 V falling, hysteresis ≥ 150 mV); released until a valid start, which needs a new qualified high then low even if the lever stays down through recovery (D-004) | — | — |
 | Standby current | ≤ 100 µA at the IC VDD pin with the lever up and driver off (external NTC divider measured separately) | ≤ 250 µA | ≤ 20 µA |
-| Pin count | ≤ 8 signal and supply pins, DIP-8-compatible pin list in this spec | 8 pins, TEST power-on-strapped to LEVER_N | 6 pins (TEST strap removed, NC dropped) |
+| Pin count | ≤ 8 signal and supply pins, one pin list shared by DIP-8 and SOIC-8 housings (separate board footprints, D-006) | 8 pins, TEST power-on-strapped to LEVER_N | 6 pins (TEST strap removed, NC dropped) |
 | AREA | ≤ 0.25 mm² core | ≤ 0.50 mm² core | ≤ 0.10 mm² core |
 
 ## Repo layout

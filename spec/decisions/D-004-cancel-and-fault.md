@@ -49,9 +49,15 @@ BOR overrides the filter and immediately commands the driver off.
 Safety invariants, one per pre-ratification gap:
 
 - **Power-on (row 7):** hold-down released until calibration is loaded,
-  the lever is qualified low and RSET is decoded. A lever already down at
-  power-up can qualify after POR. An open or shorted NTC permits that
-  start at the full selected time. The
+  a qualified high has been seen, a new qualified low follows and RSET is
+  decoded. A lever already low at power-up does not start: after POR the
+  chip is in the latched-off state of the cancel rule above and needs the
+  same re-arm. A cold power-up and a recovery from brown-out follow one
+  rule, so the chip never has to tell them apart. Example: hold LEVER_N
+  low, cycle VDD 5 V → 0 V → 5 V; DRV stays off after calibration reloads
+  and the 10 ms low qualifies, and energizes only after the lever is
+  released for 5 ms and pressed again (low for 10 ms with valid RSET). An
+  open or shorted NTC permits that start at the full selected time. The
   comparison part states the same property for its relay: "Power on reset
   circuit ... will reset all the logic circuit and the timer; it will clear
   all output pins when power on."
@@ -73,6 +79,10 @@ Safety invariants, one per pre-ratification gap:
   specified once, in D-005); the released state persists until a valid
   start. With the supply gone the low-side driver is off and the coil
   de-energizes — release is the unpowered state, not an active drive.
+  Whether VDD dips below BOR and recovers with state preserved or is lost
+  entirely, the hold stays released through recovery and the next start
+  needs a qualified high then a new qualified low, with the lever held
+  down through the whole event changing nothing.
 
 ### Watchdog trip window
 
@@ -125,7 +135,11 @@ through the supply-loss path. Recovery alone cannot restart that hold.
 
 ## Verification
 
-In cocotb cover power-up with the lever low and NTC valid/open/short,
+In cocotb cover power-up with the lever low and NTC valid/open/short
+(row 7: DRV stays off until a qualified high and new qualified low), a
+BOR dip and a full supply loss with the lever held down throughout (row
+10: DRV stays off after recovery and calibration reload, and starts only
+after the re-arm),
 faults and recovery during and after a shortened run, lever bounce around
 both dwell times, and cancel with a stalled main clock. Combine the
 worst logic delay with the D-003 ngspice winding-current waveform. Corrupt

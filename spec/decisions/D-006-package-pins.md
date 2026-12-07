@@ -13,8 +13,12 @@ Every other group had to fit behind those 8 pins: the RSET interface
 
 ## Options considered
 
-1. **8 pins, DIP-8 compatible** — the comparison part's package (lead-free
-   DIP-8), also footprint-compatible with SOIC-class 8-pin housings.
+1. **8 pins, DIP-8 pin-numbering compatible** — the comparison part's
+   package (lead-free DIP-8). A SOIC-class 8-pin housing can carry the same
+   pin numbering and function, but not the same board footprint: the DIP-8
+   drawing uses through-hole leads on a 2.54 mm pitch and SOIC-8 uses
+   surface-mount pads on a 1.27 mm pitch. A board carries one footprint or
+   the other.
 2. **10–14 pins.** Room for a separate cancel pin, a slope-resistor pin, a
    button matrix — and outside the pre-ratification bound and the cost class
    the comparison part defined.
@@ -55,6 +59,9 @@ convenience, not by the incumbent's example.
 
 ## Consistency with other groups
 
+- The pin list is the only compatibility claim: it is common to DIP-8 and
+  SOIC-8 housings. Each housing has its own board footprint (2.54 mm
+  through-hole against 1.27 mm surface-mount pitch).
 - Every interface decision cites this record; the count closes at 8 with one
   NC pin spare, which is also the recovery path if a later decision needs a
   ninth function — it must come back here first.

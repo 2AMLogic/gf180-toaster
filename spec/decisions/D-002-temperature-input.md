@@ -36,6 +36,26 @@ never extends. The slope resistor is chosen at board build time by the
 selection rule below; the chip guarantees the transfer is bounded and
 monotonic, so the same board part always yields the same compensation.
 
+Compensation law (linear in the tap). Let f be the tap voltage divided by
+VDD, sampled once when a start qualifies (after the 10 ms low
+qualification and RSET decode) and latched for the run. Healthy readings
+during hold are ignored; only a fault changes the run (below). With
+f_lo = 0.30, f_hi = 0.70 and a maximum cut of R_max (0.50 at target, 0.25
+at fallback):
+
+    x = clamp((f − f_lo) / (f_hi − f_lo), 0, 1)
+    reduction = R_max × x
+    compensated count = floor(selected count × (1 − reduction))
+
+The cut is linear in f, not quadratic, and has no table. It is monotonic
+in cavity temperature because heating raises f. Expected results at target
+for a 240 s setting: f ≤ 0.30 (cold) 240 s; f = 0.50 (intermediate) 180 s;
+f ≥ 0.70 (hot) 120 s. At fallback with a 180 s setting: 180 s, 157.5 s and
+135 s. A reading between a window edge (0.15 or 0.85) and f_lo or f_hi is
+healthy and takes the clamped end value. The thresholds are nominal;
+ngspice records the comparator error, and the cut must stay within ±2
+percentage points of the selected time at every corner.
+
 The divider draws board current even when the chip sleeps. At 5 V with
 10 kΩ in each leg the tap is at half supply and the board draws 250 µA
 through the divider. D-005 measures the chip and divider on separate
@@ -88,7 +108,9 @@ the ngspice sweep verifies the declared span's hot end stays clear of the
 
 ## Verification
 
-NTC behavioural model (beta-parameter) swept in ngspice across the `klt sim`
+Row 4 expected values: cold, intermediate and hot taps (f = 0.30, 0.50,
+0.70) give 240, 180 and 120 s for a 240 s setting, to within one tick in
+cocotb. NTC behavioural model (beta-parameter) swept in ngspice across the `klt sim`
 corner grid: tap voltage vs. cavity-temperature proxy, window edges,
 compensation span and monotonicity; hot-end margin to the ≈ 85 % edge for
 the declared cavity span under the slope-resistor selection rule. Fault
