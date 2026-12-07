@@ -74,10 +74,9 @@ Safety invariants, one per pre-ratification gap:
   time. RSET, the main clock, counter writes and NTC events cannot reload
   or gate the watchdog. The comparison part ships an analogous
   monitor ("Relay output disable without external oscillator").
-- **Supply loss (row 10):** hold released when VDD falls below the
-  brown-out threshold (≈ 2.7 V falling, hysteresis ≥ 150 mV — threshold
-  specified once, in D-005); the released state persists until a valid
-  start. With the supply gone the low-side driver is off and the coil
+- **Supply loss (row 10):** hold released at the falling BOR trip. D-005
+  requires 2.65–2.75 V falling, 2.85–2.95 V rising and ≥ 150 mV hysteresis
+  per die. The released state persists until a valid start. With the supply gone the low-side driver is off and the coil
   de-energizes — release is the unpowered state, not an active drive.
   Whether VDD dips below BOR and recovers with state preserved or is lost
   entirely, the hold stays released through recovery and the next start
@@ -96,7 +95,8 @@ the denominator. Verify the watchdog logic as well as its oscillator at
 the lowest pre-BOR supply.
 Reserve a further 0.10 s from inhibit through driver turn-off to zero
 winding current. The following limits apply at −10 to +85 °C and from
-5.5 V down to the actual falling BOR threshold on each die.
+5.5 V down to the actual falling BOR threshold on each die. Qualify the
+watchdog and its inhibit path to the 2.65 V design floor from D-005.
 
 | Range and ceiling | Longest normal time at +5 % (+10 % fallback accuracy) | Nominal trip | Earliest–latest inhibit | Latest physical release |
 |---|---:|---:|---:|---:|
@@ -145,6 +145,11 @@ both dwell times, and cancel with a stalled main clock. Combine the
 worst logic delay with the D-003 ngspice winding-current waveform. Corrupt
 and stall the main counter at both ends of the watchdog window. In ngspice
 sweep the independent oscillator with fixed per-die trim over MOS, resistor
-and MIM corners, temperature, mismatch and VDD ramps and plateaus down to
-BOR. Check both early truncation and late release, plus release and re-arm
-on a BOR crossing.
+and MIM corners, temperature and mismatch. Use each sample’s measured
+falling trip from the D-005 sweep. Exercise VDD sags, dwells just above
+that trip and recovery without crossing it, then check earliest inhibit
+and latest coil release. Include the 2.65 V design floor when qualifying
+the watchdog path independently of BOR. With BOR connected, exercise a
+crossing below the falling trip and recovery past the corresponding rising
+trip. Check that BOR releases the hold and that a fresh lever high then
+low is required to re-arm.

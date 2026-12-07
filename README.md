@@ -67,7 +67,7 @@ target/fallback/stretch values. Per-row verification methods are in the spec.
 | Power-on state | Hold-down released from POR release until a valid start: a qualified lever high followed by a new qualified low, with the browning level decoded. A lever already low at power-up does not start (D-004) | — | — |
 | NTC fault behaviour | Open or shorted NTC disables compensation; the selected time stands; the max-time limit still applies | — | Fault class readable on TEST |
 | Max-time limit | Any hold ends by 1.25 × the maximum settable time (300 s at target range) regardless of timing-core state | Fixed 300 s absolute ceiling | Ceiling follows the stretch range (375 s) |
-| Supply-loss behaviour | Hold released when VDD falls below the brown-out threshold (≈ 2.7 V falling, hysteresis ≥ 150 mV); released until a valid start, which needs a new qualified high then low even if the lever stays down through recovery (D-004) | — | — |
+| Supply-loss behaviour | Hold released at falling BOR (2.65–2.75 V). Rising recovery threshold 2.85–2.95 V, with hysteresis ≥ 150 mV per die. A valid start still needs a new qualified high then low after recovery (D-004, D-005) | — | — |
 | Standby current | ≤ 100 µA at the IC VDD pin with the lever up and driver off (external NTC divider measured separately) | ≤ 250 µA | ≤ 20 µA |
 | Pin count | ≤ 8 signal and supply pins, one pin list shared by DIP-8 and SOIC-8 housings (separate board footprints, D-006) | 8 pins, TEST power-on-strapped to LEVER_N | 6 pins (TEST strap removed, NC dropped) |
 | AREA | ≤ 0.25 mm² core | ≤ 0.50 mm² core | ≤ 0.10 mm² core |

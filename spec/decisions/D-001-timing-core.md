@@ -40,11 +40,15 @@ same interface), 10 s–300 s stretch (30 levels of 10 s). Row 3 kept: ± 5 %
 target, ± 10 % fallback, ± 2 % stretch, over −10 °C to +85 °C and the target
 supply range.
 
-Rationale for the quantized mapping: a toaster knob has detents or a
-continuous pot, and a 20 s granularity over 20–240 s sits beside the
-commercial comparison part's published band (7808–8576 Hz at a fixed R/C is
-± 4.7 %) — comparable to our row 3 target, over a narrower temperature range
-(0–85 °C vs. our −10 °C to +85 °C).
+The 20 s spacing gives 12 nominal settings on a single knob. The proposed
+240 s maximum still needs cold-start shade coverage for the reference
+load in D-007. The published peer maxima are 600 s and 1,200 s.
+
+For row 3, at fixed count the PT8A2514A oscillator band of 7808–8576 Hz
+relative to 8192 Hz converts to −4.48 % to +4.92 % elapsed time using
+`8192/f − 1`. The data apply at 5 V with 47 kΩ / 3.3 nF and 0–85 °C.
+Our proposed ±5 % base-time guarantee applies across 4.5–5.5 V and
+−10 °C to +85 °C.
 
 ### Resistance to level
 
@@ -123,7 +127,7 @@ for the ±5 % target. The ±2 % stretch requires its own end-to-end result.
 
 - PT8A2514A datasheet, Diodes Inc.,
   <https://www.diodes.com/assets/Datasheets/PT8A2514A.pdf> (accessed
-  2026-11-19): external R/C oscillator (≈ 8.192 kHz at R1 = 47 kΩ), published
+  2026-12-07): external R/C oscillator (≈ 8.192 kHz at R1 = 47 kΩ), published
   frequency band 7808–8576 Hz, adjustable timer 30 s–10 min, operating
   temperature 0–85 °C.
 - The GF180 model defines the MIM corner multipliers and the foundry

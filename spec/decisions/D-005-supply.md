@@ -26,7 +26,9 @@ unstated — and the standby budget interacts with the oscillator choice
 ## Decision (kept, BOR added)
 
 Row 1 kept: 5 V ± 10 % (4.5–5.5 V), fallback 5 V ± 5 % (a regulated rail
-assumed), stretch 3.0–5.5 V single rail.
+assumed), stretch 3.0–5.5 V single rail. The board must keep voltage at
+pin 8 inside the selected operating range during hold, including load steps
+and rail drop.
 
 Row 11 keeps the ≤ 100 µA target, ≤ 250 µA fallback and ≤ 20 µA stretch.
 All three apply to steady current entering the IC's VDD pin with the lever
@@ -45,17 +47,23 @@ process, RSET and the NTC tap including opens and shorts. Record pin IDD,
 divider-branch current including input loading, and total board current.
 With ideal input impedance the divider draws `VDD/(R_NTC + R_slope)`.
 At 5 V and 10 kΩ per leg that contributes 250 µA, so a chip at the target
-limit brings these two branches alone to 350 µA.
+limit brings these two branches alone to 350 µA. The D-002 reference
+divider (10 kΩ NTC at 25 °C, 3.90 kΩ slope) instead contributes nominally
+360 µA at 5 V, or 460 µA with the IC at its target limit. Record its
+temperature-dependent current separately from pin 8 IDD.
 
-Row 10 concrete: brown-out reset at ≈ 2.7 V falling with ≥ 150 mV
-hysteresis; below the threshold the hold is released and stays released
-until a valid start (behaviour owned by D-004). On a falling rail the
-4.5 V minimum is crossed first, so 2.7 V defines a bounded degraded band
-(BOR to 4.5 V) in which the part is outside its row 3 accuracy but keeps
-its safety semantics — the max-time ceiling's error budget spans that band
-down to BOR (D-004, row 9) — while the threshold stays clear of
-POR-threshold ambiguity; the ratified value is the nominal — the exact
-threshold is a corner-grid measurement (verification below).
+Row 10 requires a falling BOR trip of 2.65–2.75 V (nominal 2.70 V) and a
+rising recovery trip of 2.85–2.95 V (nominal 2.90 V). Both intervals are
+inclusive. On each die at each test condition, rising trip minus falling
+trip must be at least 150 mV. For example, 2.75 V falling and 2.85 V rising
+fail the hysteresis requirement even though both thresholds pass alone.
+The 2.65 V falling limit sets the watchdog design floor. From 4.5 V down
+to the actual falling trip the watchdog and release path still operate as
+specified in D-004. Row 3 accuracy applies within the operating rail.
+The 2.95 V recovery maximum leaves 50 mV below the 3.0 V stretch minimum.
+These are proposed design limits. On recovery the rising trip releases
+BOR. DRV stays inhibited until reset is clear, trim is valid and the lever
+completes the fresh high-then-low re-arm in D-004.
 
 ## Rejected alternatives
 
@@ -92,5 +100,12 @@ threshold is a corner-grid measurement (verification below).
 
 Supply grid (4.5–5.5 V, plus the fallback and stretch spans) across the
 `klt sim` corner grid in ngspice: oscillator period, driver sink current,
-IDD. BOR threshold and hysteresis sweep in ngspice; release-at-BOR and
-stay-released sequences in cocotb.
+IDD. In ngspice use falling and rising supply ramps across the MOS,
+resistor and MIM corners, −10 °C to +85 °C and mismatch. Sweep ramp
+rates and include plateaus bracketing each trip. Record both trip voltages
+and their difference for each sample, and enforce all three limits above.
+With the main clock stopped, check that falling BOR commands DRV off.
+In cocotb drive the measured reset events for a BOR dip and complete power
+loss. Keep the lever low through supply recovery and trim reload, verify
+DRV remains off, then verify that a qualified high followed by a new
+qualified low with valid RSET allows a start.

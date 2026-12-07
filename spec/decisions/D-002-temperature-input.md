@@ -28,13 +28,10 @@ resistor share a pin budget the 8-pin target (row 12) already fully spends.
 
 Option 2. NTC pin 4: an NTC of the 10 kΩ-at-25 °C class from VDD to pin 4,
 and a board slope resistor from pin 4 to GND. An internal window comparator
-reads the tap. The 10 kΩ-at-25 °C class is a common appliance-board
-convention carried into this spec, not a value cited to a fetched primary
-source; the datasheet-to-be names a specific part. Row 4 kept: compensation
-only shortens — 0–50 % of the selected time at target, 0–25 % fallback —
-never extends. The slope resistor is chosen at board build time by the
-selection rule below; the chip guarantees the transfer is bounded and
-monotonic, so the same board part always yields the same compensation.
+reads the tap. The reference circuit below specifies the thermistor and
+slope resistor for verification. Row 4 keeps the 0–50 % target cut and
+0–25 % fallback cut. The board selects the slope resistor; the chip
+bounds the cut and makes it monotonic in the tap fraction.
 
 Compensation law (linear in the tap). Let f be the tap voltage divided by
 VDD, sampled once when a start qualifies (after the 10 ms low
@@ -68,20 +65,41 @@ for the rest of that run and use the uncompensated deadline measured
 from its original start. Sensor recovery takes effect at the next start.
 Cancel, BOR, prior release and watchdog expiry all take priority (D-004).
 
-Window-vs-cavity reconciliation: a hotter cavity lowers the NTC's
-resistance and raises the tap, so the hot end of the compensation span
-pushes toward the ≈ 85 % shorted-sensor edge — in exactly the condition
-compensation exists to serve. The board therefore selects the slope
-resistor by the divider rule: with tap fraction f = R_slope / (R_NTC +
-R_slope) and the declared cavity span from its coldest compensated
-temperature to its hottest, choosing
-0.18 × R_NTC(cold end) < R_slope < 5.6 × R_NTC(hot end) keeps the tap
-inside the window (0.15 < f < 0.85) at both ends of the span. Boards pick
-inside those bounds for margin at both edges; the hot end is the binding
-edge, since heating only raises the tap. The chip guarantees the window
-edges and publishes this selection rule (repeated in the datasheet-to-be);
-the ngspice sweep verifies the declared span's hot end stays clear of the
-85 % edge.
+### Reference circuit and temperature span
+
+Connect a Vishay `NTCLE100E3103GB0` (10 kΩ at 25 °C, ±2 % R25,
+B25/85 = 3977 K ±0.75 %) from board VDD to pin 4 and a 3.90 kΩ ±1 %
+slope resistor from pin 4 to GND. The resistor tolerance includes drift
+over the test span. Use thermistor body temperatures of 25 °C (cold),
+45 °C (intermediate) and 75 °C (hot). These are reference sensor
+conditions for qualification. The appliance must place the sensor where
+its body stays in that span for this circuit’s compensated starts.
+
+Compute `f = R_slope / (R_NTC + R_slope)` using Vishay’s resistance table.
+For each temperature, bound `R_NTC` by multiplying its nominal value by
+`(1 ± 0.02)` and `(1 ± d_B)`, with `d_B` the tabulated resistance deviation
+due to B tolerance. The lowest tap uses the lowest slope resistor and
+highest NTC resistance. The highest tap uses the opposite extremes. The
+times below apply the target law and round the count down at 8192 Hz for a
+240 s setting. They reflect component tolerance at fixed sensor temperature
+and nominal chip transfer and clock.
+
+| Sensor temperature | Nominal R_NTC | d_B | Nominal f (min–max) | Tap at 5.0 V, nominal (min–max) | Time, nominal (min–max) | Worst margin above 0.15 / below 0.85 (fraction of VDD) |
+|---|---:|---:|---:|---:|---:|---:|
+| 25 °C | 10,000 Ω | 0.00 % | 0.2806 (0.2746–0.2867) | 1.403 V (1.373–1.434 V) | 240 s (240–240 s) | 0.1246 / 0.5633 |
+| 45 °C | 4,372 Ω | 0.63 % | 0.4715 (0.4625–0.4806) | 2.357 V (2.312–2.403 V) | 188.56 s (185.83–191.26 s) | 0.3125 / 0.3694 |
+| 75 °C | 1,481 Ω | 1.44 % | 0.7248 (0.7159–0.7336) | 3.624 V (3.579–3.668 V) | 120 s (120–120 s) | 0.5659 / 0.1164 |
+
+The tap rises monotonically, so the cold lower margin and the hot upper
+margin bound the whole span. For another sensor span, a slope resistor
+between `(0.15/0.85) × R_NTC,cold` and `(0.85/0.15) × R_NTC,hot`
+keeps the nominal tap inside the nominal fault window. Use the highest
+cold NTC resistance and lowest hot NTC resistance to evaluate the available
+window, including the slope resistor tolerance and actual chip trip levels.
+For the reference circuit the chip corner sweep must retain positive margin
+at both actual fault thresholds with input loading modelled. The reference
+endpoints exercise the full nominal compensation span even with component
+tolerances. Board standby current at 25 °C for this divider is in D-005.
 
 ## Rejected alternatives
 
@@ -106,13 +124,27 @@ the ngspice sweep verifies the declared span's hot end stays clear of the
   the cavity-temperature information into the timing path (D-007); it is
   not a divider-tap precedent for option 2's window-comparator readout.
 
+- Vishay NTCLE100E3 datasheet, [document 29049, electrical data, tolerance
+  method and 3977 K resistance table](https://www.vishay.com/docs/29049/ntcle100.pdf)
+  (accessed 2026-12-07). Suffix `G` specifies ±2 % R25. The 10 kΩ column
+  supplies the nominal resistances and the B-tolerance deviations above.
+
 ## Verification
 
-Row 4 expected values: cold, intermediate and hot taps (f = 0.30, 0.50,
-0.70) give 240, 180 and 120 s for a 240 s setting, to within one tick in
-cocotb. NTC behavioural model (beta-parameter) swept in ngspice across the `klt sim`
-corner grid: tap voltage vs. cavity-temperature proxy, window edges,
-compensation span and monotonicity; hot-end margin to the ≈ 85 % edge for
-the declared cavity span under the slope-resistor selection rule. Fault
-injection (open/short) in ngspice for the window edges, and in cocotb for
-the fallback-to-selected-time behaviour and the span bounds.
+In cocotb apply exact healthy fractions 0.30, 0.50 and 0.70 at the
+qualified start. For 240 s target and 180 s fallback selections, check
+240/180/120 s and 180/157.5/135 s, respectively, to within one tick. Also
+apply the nominal fractions and tolerance endpoints from the reference
+table, and check the reference target counts from the law using the
+unrounded fractions. Verify that a healthy change during hold leaves the
+latched count intact.
+
+In ngspice with `klt sim`, model the vendor R/T table, component tolerance,
+input loading and comparator drift over the supply and chip corner grid.
+Sweep 25–75 °C sensor temperature independently of chip temperature. Check
+both endpoint margins against the measured thresholds, monotonic shortening
+and cut error within ±2 percentage points of selected time at every corner.
+Test open and short at both supply limits and across the chip corners.
+In cocotb inject both faults before start and during a shortened run.
+Verify that the full selected time is measured from the original start
+and that recovery or a fault after release cannot reassert hold.

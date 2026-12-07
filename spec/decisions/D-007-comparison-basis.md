@@ -23,12 +23,12 @@ document 12-03-0003 (PT0271-2, 2012-03-28), lead-free DIP-8:
 | Aspect | PT8A2514A (published) | gf180-toaster (this spec) |
 |--------|------------------------|---------------------------|
 | User interface | Button-driven: Defrost / Reheat / Bagel keys, key-scan circuit | Knob (RSET resistor) + mechanical lever latch |
-| Load switch | Relay through an external 8050 NPN with a 1N4148 clamp; pins ≤ 20 mA absolute-maximum, LED-drive class | On-chip low-side driver, ≥ 50 mA at VOL ≤ 0.6 V (stretch ≥ 150 mA) |
+| Load switch | Relay through an external 8050 NPN with a 1N4148 clamp; pins ≤ 20 mA absolute-maximum, LED-drive class | On-chip low-side driver, ≥ 50 mA at VOL ≤ 0.6 V (stretch ≥ 150 mA). D-003 requires an external clamp, ≤ 6.0 V peak at DRV and a coil L/R ≤ 1 ms |
 | Time setting | External R/C oscillator (RX, CX pins), ≈ 8.192 kHz at 47 kΩ / 3.3 nF, adjustable 30 s–10 min | One external resistor (RSET), internal capacitor; 20–240 s in 20 s steps |
-| Accuracy | Published band 7808–8576 Hz (± 4.7 %) at fixed R/C, 0–85 °C | ± 5 % over −10 °C to 85 °C and supply range |
-| Temperature input | External NTC in the application circuit's resistor network (NTC1, R11 = 27 kΩ); effect documented at circuit level only | Ratified behaviour: linear 0–50 % reduction between 0.30 and 0.70 of VDD at the tap, slope resistor, open/short fault semantics |
-| Safety | POR clears outputs; relay output disabled if the external oscillator is wrong | POR hold-release; BOR release; max-time ceiling; NTC-fault fallback |
-| Supply | 3.5–5.5 V, ICC ≤ 500 µA running with unloaded outputs | 4.5–5.5 V, ≤ 100 µA at the VDD pin in standby. External NTC divider adds board current (D-005). |
+| Accuracy | 7808–8576 Hz about 8192 Hz gives −4.48 % to +4.92 % elapsed time for fixed count at 5 V, 47 kΩ / 3.3 nF and 0–85 °C | Proposed ± 5 % base elapsed time over −10 °C to +85 °C and 4.5–5.5 V |
+| Temperature input | External NTC in the application circuit's resistor network (NTC1, R11 = 27 kΩ); effect documented at circuit level only | Proposed linear 0–50 % reduction from the tap. The D-002 reference divider gives 240 s at 25 °C and 120 s at 75 °C for a 240 s selection. A sensor open or short restores the original deadline |
+| Safety | POR clears outputs. SW3 cancels and oscillator loss disables the relay. The datasheet gives no timed residual-current bound, independent hold ceiling or falling BOR limit | Proposed ≤ 50 ms cancel to winding current ≤ 0.10 mA, ≤ 300 s hold through timer faults, and bounded BOR with a fresh lever re-arm (D-004, D-005) |
+| Supply | 3.5–5.5 V, ICC ≤ 500 µA running with unloaded outputs | Board rail at pin 8 must stay within 4.5–5.5 V during hold. Standby pin IDD is ≤ 100 µA. At 5 V the reference divider adds nominally 360 µA at 25 °C (D-005). |
 | Modes | Defrost / Reheat / Bagel | None — excluded until the basic timer, temperature input and hold-down driver are verified (CLAUDE.md) |
 
 **PT8A2515** — same family, "Simple Timer", document 2013-07-0010
@@ -43,21 +43,49 @@ the 6-pin stretch (D-006).
 - The incumbent's load-switch path is external-transistor based; an on-chip
   ≥ 50 mA low-side sink is the differentiator row 5 claims — and the PDK's
   6 V device class is what makes it claimable (D-003).
-- The incumbent's accuracy figure (± 4.7 % band at a fixed R/C over 0–85 °C)
-  brackets our ± 5 % target over a wider temperature range — ambitious but
-  in-family, with the ± 10 % fallback as the honest backstop.
+- Both peer datasheets give the same oscillator band at 5 V with 47 kΩ /
+  3.3 nF over 0–85 °C. At fixed count, `t/t_nom − 1 = 8192/f − 1`.
+  The high frequency gives −4.48 % elapsed time and the low frequency
+  gives +4.92 %. Row 3 proposes ±5 % elapsed time across the full target
+  rail and temperature range, with ±10 % fallback.
 - Mode functions (defrost / reheat / bagel) are a deliberate exclusion here,
   not an oversight: CLAUDE.md holds them out until the basic timer, the
   temperature input and the hold-down driver are verified.
+
+## Cold-start browning range
+
+The reference load for row 2 is two room-temperature slices of plain white
+sandwich bread in a two-slot pop-up toaster, one slice per slot. Use bread
+from one loaf and let the toaster and sensor return to 25 ± 1 °C before each
+run. The D-002 reference divider puts the sensor at the cold end of the
+compensation curve. Record the slice thickness and compare both faces with
+agreed light-through-dark reference photos. Test all 12 settings and record
+the actual hold duration and the resulting shade. Check the darkest usable
+result by 228 s, the fastest permitted duration at the 240 s setting. This
+evaluates a first batch of unfrozen sandwich bread in the reference appliance.
+
+GearLab measured medium-shade cycles of 2.0–3.3 minutes (120–198 s) in
+its published comparison. Its method describes tests with plain white
+sandwich bread at low, medium and high settings. The time chart covers
+medium shade. It supports the proposed range for that part of the scale.
+Cold-start results through the dark end of the reference load are still
+needed to ratify 240 s. The PT8A2514A and PT8A2515 datasheets give selectable
+intervals up to 600 s and 1,200 s. Those intervals describe the timer ICs.
+The product decision is whether to qualify the proposed range with the
+reference load or extend the target and revise the watchdog ceiling and
+verification together.
 
 ## Sources
 
 - PT8A2514A datasheet — Diodes Inc.,
   <https://www.diodes.com/assets/Datasheets/PT8A2514A.pdf> (accessed
-  2026-11-19).
+  2026-12-07).
 - PT8A2515 datasheet — Diodes Inc.,
   <https://www.diodes.com/assets/Datasheets/PT8A2515.pdf> (accessed
-  2026-11-19).
+  2026-12-07).
+- GearLab original toaster measurements ([medium-shade time chart](https://www.techgearlab.com/topics/kitchen/best-toaster)
+  and [test method](https://www.techgearlab.com/topics/kitchen/best-toaster/how-we-test),
+  accessed 2026-12-07).
 - r/nicechips thread that started this repo —
   <https://www.reddit.com/r/nicechips/comments/mor0ze/diodespericom_pt8a2514a_toaster_controller_ic_all/>
   (linked from the README; accessed 2026-11-19).
