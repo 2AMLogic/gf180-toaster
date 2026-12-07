@@ -8,6 +8,13 @@ _None yet._
 
 ## Entries
 
+### 2026-12-07
+
+- **PR #43**: fix(ci): read toolchain pins through the runners' shared loaders
+- **PR #41**: refactor(layout): replace the klt help parser with klt version --require, pin 0.10.0
+- **Issue #42** (closed): Reuse smoke-runner pin loaders in CI provisioning
+- **Issue #40** (closed): Replace layout smoke's klt help parser with the upstream command check
+
 ### 2026-12-05
 
 - **PR #36**: Install Repo Skills 0.27.8
