@@ -124,9 +124,10 @@ medium shade. It supports the proposed range for that part of the scale.
 Cold-start results through the dark end of the reference load are still
 needed to ratify 240 s. The PT8A2514A and PT8A2515 datasheets give selectable
 intervals up to 600 s and 1,200 s. Those intervals describe the timer ICs.
-The product decision is whether to qualify the proposed range with the
-reference load or extend the target and revise the watchdog ceiling and
-verification together.
+Decision #39 keeps the 240 s maximum and qualifies it with the reference
+load as a pre-ratification gate. The extension path, with a revised
+watchdog ceiling and verification, is reached only if the load fails the
+223.44 s cold-start bound.
 
 ## Sources
 
