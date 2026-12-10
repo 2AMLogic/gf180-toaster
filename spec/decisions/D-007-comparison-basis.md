@@ -110,8 +110,10 @@ No appliance bench has been run. [Operator decision #39](https://github.com/2AML
 (auto-selected under `--yolo`, not an operator ruling; reversible by the
 operator) keeps the 240 s maximum: 12 settings and a 300 s watchdog ceiling.
 The 600 s option is not pursued. The qualification is a **pre-ratification
-gate**: all 12 settings on the cold two-slice reference load above must reach
-the darkest usable shade by 223.44 s. The plan is the appliance-bench
+gate**: all 12 settings are run on the cold two-slice reference load above,
+and the darkest usable shade must be reached by 223.44 s at the 240 s
+setting. The other 11 settings are recorded for shade-span coverage across
+the scale. The plan is the appliance-bench
 procedure in this section, recorded as an append-only result. If the load
 needs longer, the result feeds a new range decision that revises the D-001
 setting map, D-004 watchdog limits and both target tables together; this
