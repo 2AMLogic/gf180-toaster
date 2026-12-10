@@ -68,6 +68,10 @@ import json
 import os
 import subprocess
 import sys
+from pathlib import Path
+
+# Direct layout script invocations also need the sibling simulation package.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "sim"))
 
 #: Repository-relative location of the pin document this module reads.
 TOOLCHAIN_JSON = "layout/toolchain.json"
@@ -164,24 +168,25 @@ def load_pdk_version(root: str | None = None) -> str:
 
     The analog and layout halves share one PDK install, so the revision is
     pinned once in sim/toolchain.json; restating it in
-    layout/toolchain.json would add a drift surface. Raises
-    :class:`ToolchainError` when the file is unreadable, is not valid
-    JSON, or carries no non-empty ``pdk_version`` -- a missing pin must
-    fail loudly rather than read as "nothing to compare".
+    layout/toolchain.json would add a drift surface. The shared simulation
+    loader validates the whole document. Layout raises :class:`ToolchainError`
+    if loading fails or the required ``pdk_version`` is absent.
     """
-    root = root or repo_root()
-    path = os.path.join(root, SIM_TOOLCHAIN_JSON)
+    # The standalone klt preflight only needs layout/toolchain.json.
     try:
-        with open(path, encoding="utf-8") as handle:
-            sim_pin = json.load(handle)
-    except OSError as exc:
-        raise ToolchainError(f"cannot read {SIM_TOOLCHAIN_JSON}: {exc}") from exc
-    except json.JSONDecodeError as exc:
+        from harness.toolchain import PinsError, load_pins
+    except ImportError as exc:
         raise ToolchainError(
-            f"{SIM_TOOLCHAIN_JSON} is not valid JSON: {exc}"
+            f"cannot load sim/harness to read {SIM_TOOLCHAIN_JSON}: {exc}"
         ) from exc
+
+    path = Path(root or repo_root()) / SIM_TOOLCHAIN_JSON
+    try:
+        sim_pin = load_pins(path.parent)
+    except (PinsError, OSError) as exc:
+        raise ToolchainError(str(exc)) from exc
     version = sim_pin.get("pdk_version")
-    if not isinstance(version, str) or not version.strip():
+    if version is None:
         raise ToolchainError(
             f"{SIM_TOOLCHAIN_JSON}: pdk_version is missing or empty -- pin "
             "the open_pdks revision there; layout DRC provenance is "
