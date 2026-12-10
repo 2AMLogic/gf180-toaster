@@ -106,12 +106,16 @@ reach the darkest usable shade fails this qualification and feeds the
 range decision. At the 180 s fallback maximum the corresponding lower bound is 167.58 s
 with ±5 % base accuracy (158.76 s with ±10 %). The fallback covers only
 loads reaching the darkest usable shade by the applicable bound.
-No appliance bench has been run. The 240 s maximum and its associated
-300 s watchdog profile stay proposed pending the operator's decision
-and, if the operator keeps
-240 s, the reference-load results. If the decision extends the range,
-revise the D-001 setting map, D-004 watchdog limits and both target tables
-together. [Operator decision #39](https://github.com/2AMLogic/gf180-toaster/issues/39)
+No appliance bench has been run. [Operator decision #39](https://github.com/2AMLogic/gf180-toaster/issues/39)
+(auto-selected under `--yolo`, not an operator ruling; reversible by the
+operator) keeps the 240 s maximum: 12 settings and a 300 s watchdog ceiling.
+The 600 s option is not pursued. The qualification is a **pre-ratification
+gate**: all 12 settings on the cold two-slice reference load above must reach
+the darkest usable shade by 223.44 s. The plan is the appliance-bench
+procedure in this section, recorded as an append-only result. If the load
+needs longer, the result feeds a new range decision that revises the D-001
+setting map, D-004 watchdog limits and both target tables together; this
+record does not relax the bound.
 
 GearLab measured medium-shade cycles of 2.0–3.3 minutes (120–198 s) in
 its published comparison. Its method describes tests with plain white
