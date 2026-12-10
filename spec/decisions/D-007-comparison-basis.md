@@ -106,12 +106,18 @@ reach the darkest usable shade fails this qualification and feeds the
 range decision. At the 180 s fallback maximum the corresponding lower bound is 167.58 s
 with ±5 % base accuracy (158.76 s with ±10 %). The fallback covers only
 loads reaching the darkest usable shade by the applicable bound.
-No appliance bench has been run. The 240 s maximum and its associated
-300 s watchdog profile stay proposed pending the operator's decision
-and, if the operator keeps
-240 s, the reference-load results. If the decision extends the range,
-revise the D-001 setting map, D-004 watchdog limits and both target tables
-together. [Operator decision #39](https://github.com/2AMLogic/gf180-toaster/issues/39)
+No appliance bench has been run. [Operator decision #39](https://github.com/2AMLogic/gf180-toaster/issues/39)
+(auto-selected under `--yolo`, not an operator ruling; reversible by the
+operator) keeps the 240 s maximum: 12 settings and a 300 s watchdog ceiling.
+The 600 s option is not pursued. The qualification is a **pre-ratification
+gate**: all 12 settings are run on the cold two-slice reference load above,
+and the darkest usable shade must be reached by 223.44 s at the 240 s
+setting. The other 11 settings are recorded for shade-span coverage across
+the scale. The plan is the appliance-bench
+procedure in this section, recorded as an append-only result. If the load
+needs longer, the result feeds a new range decision that revises the D-001
+setting map, D-004 watchdog limits and both target tables together; this
+record does not relax the bound.
 
 GearLab measured medium-shade cycles of 2.0–3.3 minutes (120–198 s) in
 its published comparison. Its method describes tests with plain white
@@ -120,9 +126,10 @@ medium shade. It supports the proposed range for that part of the scale.
 Cold-start results through the dark end of the reference load are still
 needed to ratify 240 s. The PT8A2514A and PT8A2515 datasheets give selectable
 intervals up to 600 s and 1,200 s. Those intervals describe the timer ICs.
-The product decision is whether to qualify the proposed range with the
-reference load or extend the target and revise the watchdog ceiling and
-verification together.
+Decision #39 keeps the 240 s maximum and qualifies it with the reference
+load as a pre-ratification gate. The extension path, with a revised
+watchdog ceiling and verification, is reached only if the load fails the
+223.44 s cold-start bound.
 
 ## Sources
 

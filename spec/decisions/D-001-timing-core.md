@@ -40,9 +40,9 @@ same interface), 10 s–300 s stretch (30 levels of 10 s). Row 3 kept: ± 5 %
 target, ± 10 % fallback, ± 2 % stretch, over −10 °C to +85 °C and the target
 supply range.
 
-The 20 s spacing gives 12 nominal settings on a single knob. The proposed
-240 s maximum still needs cold-start shade coverage for the reference
-load in D-007. The published peer maxima are 600 s and 1,200 s.
+The 20 s spacing gives 12 nominal settings on a single knob. Decision #39 keeps the
+240 s maximum; its cold-start shade coverage on the reference load
+(D-007) is a pre-ratification gate. The published peer maxima are 600 s and 1,200 s.
 
 For row 3, at fixed count the PT8A2514A oscillator band of 7808–8576 Hz
 relative to 8192 Hz converts to −4.48 % to +4.92 % elapsed time using
