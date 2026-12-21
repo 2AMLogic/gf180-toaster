@@ -30,6 +30,12 @@ designed and verified by AI agents — a **mixed-signal** block.
 
 The analog half (oscillator, comparator, driver) starts from the generic core already in `sim/harness/`; [gf180-rcosc](https://github.com/2AMLogic/gf180-rcosc) is the worked example of an oscillator extension. The digital half (the timer counter) chains to [gf180-trng](https://github.com/2AMLogic/gf180-trng)'s cocotb harness.
 
+## Direction
+
+Where this project is going, and what is next, is in [`ROADMAP.md`](ROADMAP.md).
+Read it before proposing or planning work. `WORK_PLAN.md` is a generated
+snapshot of the tracker, not direction.
+
 <!-- BEGIN LOOM ORCHESTRATION -->
 This repository uses [Loom](https://github.com/rjwalters/loom) for AI-powered development orchestration — see the Loom repository for the full guide (roles, labels, worktrees, configuration). When installed, Loom also writes a locally-substituted copy of that guide to `.loom/CLAUDE.md`.
 
