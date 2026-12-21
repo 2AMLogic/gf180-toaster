@@ -51,6 +51,12 @@ everything else ("before any design work lands", #1).
    merging after two independent reviews (engineering and market), with every
    `Status:` line flipped to `RATIFIED` in the PR itself
    ([CLAUDE.md](CLAUDE.md)). The PR is parked; see Blocked and waiting.
+   - **Check before PR #7 merges: the README update.** #1's acceptance
+     requires the README table to match the ratified spec and drop the DRAFT
+     label. That belongs to this PR, not to later work: PR #7 (head
+     `000a242`) already retitles the README heading to
+     `## Target specification` and points the table at `spec/README.md`. It
+     needs no issue or PR of its own.
 2. **#39, the maximum cold-start browning time.** PR #46, stacked on PR #7's
    branch, records it as 240 s with a 300 s watchdog ceiling and a cold-start
    qualification gate. That selection was automatic, not an operator ruling,
@@ -63,8 +69,6 @@ everything else ("before any design work lands", #1).
 
 Once the spec is ratified, in the order the repository already fixes:
 
-- Make the README table match the ratified spec and drop the DRAFT label
-  (acceptance of #1).
 - First design issues for the basic timer. [CLAUDE.md](CLAUDE.md) names the
   three things to verify before anything else is added: the timer, the
   temperature input and the hold-down driver. The analog half (oscillator,
@@ -80,10 +84,14 @@ No issues are filed for these yet; they are not dispatchable until #1 closes.
 ## Later
 
 - **Digital flow.** Fill in [`flow/request-par.json`](flow/request-par.json)
-  once synthesis is wired up. Every digital claim is gated on the three power
-  reads in [`flow/README.md`](flow/README.md): `power.pdn` in the
-  place-and-route response, `power_connectivity.status: "match"` from a
-  gate-level-Verilog LVS, and a `klt erc` supply read.
+  once synthesis is wired up. Every digital claim built on a
+  `klt place-and-route` request is gated on the three power reads in
+  [`flow/README.md`](flow/README.md): `power.pdn` in the place-and-route
+  response, `power_connectivity.status: "match"` from a gate-level-Verilog
+  LVS, and a `klt erc` supply read. Claims not built on a place-and-route
+  request are outside this gate: the timer's cocotb functional checks (see
+  Next) need no routed layout and can record their evidence before one
+  exists.
 - **Layout to `layout-DRC-LVS-clean`**, then the first measured area: the
   README's `Area (measured, post-layout)` field takes only the as-built area
   of a DRC-clean, LVS-matched layout, against the AREA row of the spec.
@@ -136,9 +144,11 @@ No issues are filed for these yet; they are not dispatchable until #1 closes.
 2. PR #7 is at the rework cap and automation will not revise it again. Should
    it be released for another revision under the #45 evidence bar, or closed
    and the spec re-drafted in a fresh PR?
-3. PR #46 makes a cold-start appliance qualification a gate *before*
-   ratification, while #45 rules that measured evidence comes *after*
-   ratification in per-row PRs. Which governs the cold-start qualification?
+3. PR #46 (D-007) makes a cold-start appliance qualification a gate *before*
+   ratification, as input to the range decision. #45 moves measured PVT, LVS
+   and area *row* evidence to per-row PRs *after* ratification; it does not
+   name the appliance test. Does the cold-start qualification stay a
+   pre-ratification gate, or does the #45 bar extend to it?
 4. That qualification is an appliance-bench procedure, and nothing in this
    repository says who runs a physical toaster bench or where its record
    goes. Is it in scope for this repo, and if so where is it recorded?
