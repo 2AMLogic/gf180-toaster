@@ -130,7 +130,7 @@ Safety invariants, one per pre-ratification gap:
   table below. If the edge error is larger, the window is narrowed by a
   decision-record update.
 - **Max-time limit (row 9):** any hold ends by 1.25 × the maximum settable
-  time — 300 s at the target range, per decision #39 — regardless of timing-core state,
+  time — 300 s at the target range, per the [operator ruling on #39](https://github.com/2AMLogic/gf180-toaster/issues/39#issuecomment-8068569169) — regardless of timing-core state,
   including a stalled clock or corrupted count. Arm a separate relaxation
   oscillator, counter and latched driver inhibit at the start of hold. Use
   a separate bias, timing capacitor and factory trim referenced to tester

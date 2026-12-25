@@ -106,18 +106,23 @@ reach the darkest usable shade fails this qualification and feeds the
 range decision. At the 180 s fallback maximum the corresponding lower bound is 167.58 s
 with ±5 % base accuracy (158.76 s with ±10 %). The fallback covers only
 loads reaching the darkest usable shade by the applicable bound.
-No appliance bench has been run. [Operator decision #39](https://github.com/2AMLogic/gf180-toaster/issues/39)
-(auto-selected under `--yolo`, not an operator ruling; reversible by the
-operator) keeps the 240 s maximum: 12 settings and a 300 s watchdog ceiling.
-The 600 s option is not pursued. The qualification is a **pre-ratification
-gate**: all 12 settings are run on the cold two-slice reference load above,
-and the darkest usable shade must be reached by 223.44 s at the 240 s
-setting. The other 11 settings are recorded for shade-span coverage across
-the scale. The plan is the appliance-bench
-procedure in this section, recorded as an append-only result. If the load
-needs longer, the result feeds a new range decision that revises the D-001
-setting map, D-004 watchdog limits and both target tables together; this
-record does not relax the bound.
+No appliance bench has been run. The
+[operator ruling of 2026-12-25 on #39](https://github.com/2AMLogic/gf180-toaster/issues/39#issuecomment-8068569169)
+keeps the 240 s maximum: 12 settings and a 300 s watchdog ceiling. The
+600 s option is not pursued. That choice is the operator's and is not
+technically driven: the ruling states no technical discriminator, and no
+analysis in these records shows a 600 s maximum to be infeasible.
+
+**Pre-ratification gate:** run all 12 settings cold on the reference load
+above and reach the darkest usable shade by 223.44 s at the 240 s setting.
+The other 11 settings are recorded, with no shade pass criterion or shade
+claim. The gate therefore qualifies the dark end of the range only; it does
+not show that every step, the light end in particular, gives a usable or
+distinct shade. The plan is the appliance-bench procedure in this section,
+recorded as an append-only result. If the load needs longer, the result
+feeds a new range decision that revises the D-001 setting map, D-004
+watchdog limits and both target tables together; this record does not relax
+the bound.
 
 GearLab measured medium-shade cycles of 2.0–3.3 minutes (120–198 s) in
 its published comparison. Its method describes tests with plain white
@@ -126,7 +131,7 @@ medium shade. It supports the proposed range for that part of the scale.
 Cold-start results through the dark end of the reference load are still
 needed to ratify 240 s. The PT8A2514A and PT8A2515 datasheets give selectable
 intervals up to 600 s and 1,200 s. Those intervals describe the timer ICs.
-Decision #39 keeps the 240 s maximum and qualifies it with the reference
+The #39 ruling keeps the 240 s maximum and qualifies it with the reference
 load as a pre-ratification gate. The extension path, with a revised
 watchdog ceiling and verification, is reached only if the load fails the
 223.44 s cold-start bound.
