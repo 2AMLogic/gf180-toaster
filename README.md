@@ -49,19 +49,28 @@ result. Where the agents hit friction with the open-source tooling — most ofte
 filed as a public issue against the tool itself, so the fix benefits everyone
 using gf180mcu, not just this repo.
 
-## Target specification (DRAFT — engineering to ratify, see issue #1)
+## Target specification
 
-| Parameter | Target | Stretch |
-|---|---|---|
-| Supply voltage | 5 V ± 10 %, from an external low-voltage supply |  |
-| Browning time range | 20 s to 240 s, set by one external resistor or potentiometer | 10 s to 300 s |
-| Timing accuracy | ± 5 % over −10 °C to 85 °C and supply range | ± 2 % |
-| Temperature compensation | time shortened from an external NTC input; slope set by one resistor |  |
-| Hold-down output | low-side driver, ≥ 50 mA sink, for a holding solenoid or an external transistor | ≥ 150 mA |
-| Cancel input | releases the hold-down within 50 ms | 10 ms |
-| Standby current | ≤ 100 µA with the lever up | ≤ 20 µA |
-| Pin count | ≤ 8 signal and supply pins |  |
-| AREA | ≤ 0.25 mm² core | ≤ 0.10 mm² |
+The target specification and its decision records live in
+[`spec/README.md`](spec/README.md) — that file is the source of truth (its
+`Status:` line records ratification); the table below mirrors its
+target/fallback/stretch values. Per-row verification methods are in the spec.
+
+| Parameter | Target | Fallback | Stretch |
+|---|---|---|---|
+| Supply voltage | 5 V ± 10 % (4.5 V–5.5 V), external low-voltage supply. Excludes the 3.5 V peer minimum and the PT8A2511 3.9 V board (D-007) | 5 V ± 5 % (regulated rail assumed) | 3.0 V–5.5 V single rail |
+| Browning time range | Proposed 20 s–240 s in 20 s steps (12 levels), pending operator decision #39 and reference-load qualification (D-007), set by one external resistor or potentiometer on RSET (47 kΩ–470 kΩ; a potentiometer is supported only once D-001 cites a part holding ±1 % over temperature) | 40 s–180 s in 20 s steps (8 levels), same RSET interface, only for loads meeting the D-007 dark-shade bound | 10 s–300 s in 10 s steps (30 levels), held out until D-001's Rref drift-cancellation decision closes its decode margin (−5.33 / −2.81 pts at the 30-level edges) |
+| Timing accuracy | ± 5 % of selected time over −10 °C to +85 °C and the target supply range | ± 10 % under the same conditions | ± 2 % |
+| Temperature compensation | Time shortened from an external NTC (10 kΩ at 25 °C class) with the compensation strength set by one board resistor; reduction is linear in the NTC tap fraction, 0 % at or below 0.30 VDD and 50 % at or above 0.70 VDD, sampled once at start (D-002); compensation never extends the time | Reduction span 0–25 % | Proportional compensation, no quantization |
+| Hold-down output | Low-side driver sinking ≥ 50 mA at VOL ≤ 0.6 V across corners, for a holding solenoid or an external transistor; external coil clamp mandatory | ≥ 30 mA sink; external transistor mandatory above that | ≥ 150 mA sink, held out pending D-003 clamp and repetitive-stress qualification |
+| Cancel input | Hold released within 50 ms of LEVER_N crossing high on a qualifying cancel (zero coil current ≤ 0.10 mA on the D-003 load) | Within 100 ms | Within 10 ms |
+| Power-on state | Hold-down released from POR release until a valid start: a qualified lever high followed by a new qualified low, with the browning level decoded. A lever already low at power-up does not start (D-004) | — | — |
+| NTC fault behaviour | Open NTC uses the selected time unless a high-side event has latched. A short or hot tap at or above the upper trip (nominally 0.85 VDD) latches maximum cut and can only advance the deadline measured from the original start. The max-time limit still applies (D-002, D-004) | — | Low/high window class readable on TEST |
+| Max-time limit | Any hold ends by 1.25 × the maximum settable time (proposed 300 s for the 240 s range, pending D-007 qualification and decision #39) regardless of main-clock and counter state; the watchdog and main clock share one bandgap core. Core or local-rail drift that leaves the power-good window releases the coil; drift that stays inside the window moves both clocks together, is not detected, and is bounded only by the row 3 clock error at the window edge (D-004) | Fixed 300 s absolute ceiling | Ceiling follows the stretch range (375 s) |
+| Supply-loss behaviour | Hold released at falling BOR (2.65–2.75 V). Rising recovery threshold 2.85–2.95 V, with hysteresis ≥ 150 mV per die. These three limits are conditional on joint corner and Monte Carlo qualification (D-005). Guaranteed for a fall through the trip at ≤ 2.30 mV/µs that stays below it ≥ 30 µs; a faster or shorter dip need not be detected, but never asserts DRV, and a dip that does trip latches the release. A valid start still needs a new qualified high then low after recovery (D-004, D-005) | — | — |
+| Standby current (pin IDD) | ≤ 100 µA at the IC VDD pin with the lever up and driver off (external NTC divider measured separately) | ≤ 250 µA | ≤ 20 µA |
+| Pin count | ≤ 8 signal and supply pins, one pin list shared by DIP-8 and SOIC-8 housings (separate board footprints, D-006) | 8 pins, TEST power-on-strapped to LEVER_N | 6 pins (TEST strap removed, NC dropped) |
+| AREA | ≤ 0.25 mm² core, held out pending a bottom-up floorplan (D-006) | ≤ 0.50 mm² core, held out with target | ≤ 0.10 mm² core, held out with target |
 
 ## Repo layout
 
