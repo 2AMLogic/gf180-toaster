@@ -112,17 +112,37 @@ are recorded without a shade pass criterion.
 Use the shortest permitted hold for the selected maximum. The D-002 cold
 cut can be as large as 2 percentage points and combines multiplicatively
 with the fastest base time in row 3. The deadline is the nominal maximum
-multiplied by 0.98 and by one minus the row 3 accuracy allowance. The earlier
-228 s figure assumed zero cut on every die and is withdrawn.
+multiplied by 0.98 and by one minus the row 3 accuracy allowance. Each
+bench release window covers the final 0.10 s up to and including that
+deadline. The earlier 228 s figure assumed zero cut on every die and is
+withdrawn.
 
 | Nominal maximum setting | Row 3 target accuracy (±5 %) | Row 3 fallback accuracy (±10 %) |
 |---|---:|---:|
-| 240 s | 223.44 s | 211.68 s |
-| 180 s | 167.58 s | 158.76 s |
+| 240 s | 223.34–223.44 s | 211.58–211.68 s |
+| 180 s | 167.48–167.58 s | 158.66–158.76 s |
 
 The 180 s row applies only to qualification of the eight-setting fallback
 range. The 240 s range at ±10 % accuracy still requires D-004's watchdog
 margin for that accuracy grade.
+
+### Setting and measuring the qualification hold
+
+Keep the maximum setting selected. Start a bench timer when the carriage
+latches and have it actuate the appliance's normal cancel control.
+Measure the delay from the cancel command to carriage release in setup
+runs. Send the command that far ahead of the midpoint of the selected
+window. Measure the actual hold independently, using one calibrated
+optical trace to timestamp the carriage entering and leaving its latched
+position.
+
+Let T be the tabulated deadline, t the measured hold and U the absolute
+error bound on that duration. Include timebase error, timestamp resolution
+and the uncertainty in detecting both carriage transitions. Accept the
+timing only when the full interval [t − U, t + U] lies within [T − 0.10 s, T],
+including the boundaries. For example, a 210.00 s hold at the 240 s
+setting is too early for either grade, whatever the shade.
+See the [reference timing check](../cold_start.py).
 
 ### Reference shade and pass criterion
 
@@ -140,15 +160,17 @@ arithmetic mean of its five readings.
 The operator selected 240 s, 12 settings and the 300 s watchdog ceiling.
 [Operator ruling on #39](https://github.com/2AMLogic/gf180-toaster/issues/39#issuecomment-8068569169)
 
-Before ratification, run the cold two-slice test. At the 240 s setting,
-pass requires all four face means to fall in the darkest usable band and
-the measured hold to end by the deadline for the row 3 grade being
-qualified. A run that passes at the ±5 % deadline must be repeated at the
-shorter deadline to qualify the ±10 % fallback grade.
+Before ratification, each claimed grade requires its own cold two-slice run
+at the selected maximum. If the timing check fails, record the run and
+repeat from cold. To pass, all four face means from a run that meets the
+timing check must fall in the 35–45 band.
 
-Record the grade, deadline, toaster model, bread and slice thickness,
-start temperatures, measured holds, instrument and calibration, and the
-raw readings and face means in the append-only appliance-bench result.
+In the append-only appliance-bench result, record the grade, deadline,
+toaster model, setting, bread and slice thickness, start temperatures and
+measured hold for each run. For each endpoint run include the carriage
+trace, timestamps, timing calibration, error budget U and timing verdict.
+Keep the colorimeter identification and calibration, raw readings and four
+face means with the run they came from.
 No appliance result has been recorded. If the reference load fails, revisit
 the range, D-001 setting map, D-004 watchdog and both target tables together.
 
