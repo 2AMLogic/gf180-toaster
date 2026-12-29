@@ -1,0 +1,80 @@
+"""Check the published target tables and budget arithmetic, in the units shown."""
+
+import re
+import unittest
+from decimal import Decimal
+from pathlib import Path
+
+
+SPEC = Path(__file__).resolve().parent
+
+
+def table_rows(path, first_column):
+    lines = iter(path.read_text(encoding="utf-8").splitlines())
+    for line in lines:
+        if line.startswith(f"| {first_column} |"):
+            break
+    else:
+        raise ValueError(f"Missing {first_column!r} table in {path}")
+    next(lines)  # Markdown alignment row
+    rows = []
+    for line in lines:
+        if not line.startswith("|"):
+            break
+        rows.append([cell.strip() for cell in line.strip("|").split("|")])
+    return rows
+
+
+def volts(cell):
+    return Decimal(cell.removesuffix(" V"))
+
+
+class SpecificationLimits(unittest.TestCase):
+    def test_readme_mirrors_target_fallback_and_stretch(self):
+        spec = table_rows(SPEC / "README.md", "#")
+        readme = table_rows(SPEC.parent / "README.md", "Parameter")
+        self.assertEqual([row[1:5] for row in spec], readme)
+
+    def test_clamp_caps_leave_room_for_uncertainty(self):
+        profiles = table_rows(SPEC / "decisions/D-003-hold-down-driver.md", "Clamp profile")
+        self.assertEqual({row[0] for row in profiles}, {"Low-drop", "Silicon"})
+        for name, drop, cap, at_low, at_high in profiles:
+            for vdd, published in [(Decimal("4.5"), at_low), (Decimal("5.5"), at_high)]:
+                with self.subTest(clamp=name, vdd=vdd):
+                    peak = min(vdd, volts(cap)) + volts(drop) + Decimal("0.15")
+                    self.assertEqual(peak, volts(published))
+                    self.assertLessEqual(peak + Decimal("0.10"), Decimal("5.95"))
+
+    def test_cold_start_deadlines_include_both_timing_accuracy_grades(self):
+        comparison = SPEC / "decisions/D-007-comparison-basis.md"
+        deadlines = table_rows(comparison, "Nominal maximum setting")
+        self.assertEqual([row[0] for row in deadlines], ["240 s", "180 s"])
+        accuracy_allowances = (Decimal("0.05"), Decimal("0.10"))
+        for maximum, target, fallback in deadlines:
+            nominal = Decimal(maximum.removesuffix(" s"))
+            for allowance, published in zip(accuracy_allowances, (target, fallback)):
+                with self.subTest(maximum=maximum, accuracy_allowance=allowance):
+                    shortest_hold = nominal * Decimal("0.98") * (1 - allowance)
+                    self.assertEqual(Decimal(published.removesuffix(" s")), shortest_hold)
+
+    def test_watchdog_release_and_normal_run_margins(self):
+        profiles = table_rows(SPEC / "decisions/D-004-cancel-and-fault.md", "Range and ceiling")
+        self.assertEqual(len(profiles), 3)
+        for profile, longest, nominal, window, release in profiles:
+            with self.subTest(profile=profile):
+                maximum, ceiling = map(Decimal, re.findall(r"\d+", profile))
+                trip = Decimal(nominal.removesuffix(" s"))
+                early, late = map(Decimal, window.removesuffix(" s").split("–"))
+                physical = Decimal(release.removesuffix(" s"))
+                self.assertEqual(early, trip * Decimal("0.95"))
+                self.assertEqual(late, trip * Decimal("1.05"))
+                self.assertEqual(physical, late + Decimal("0.10"))
+                self.assertLessEqual(physical, ceiling)
+                normal, fallback = map(Decimal, re.findall(r"\d+(?:\.\d+)?", longest))
+                self.assertEqual(normal, maximum * Decimal("1.05"))
+                self.assertEqual(fallback, maximum * Decimal("1.10"))
+                self.assertGreaterEqual(early - fallback, Decimal("2"))
+
+
+if __name__ == "__main__":
+    unittest.main()

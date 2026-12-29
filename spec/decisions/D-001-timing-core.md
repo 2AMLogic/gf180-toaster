@@ -42,14 +42,19 @@ supply range.
 
 The 20 s spacing gives 12 nominal settings on a single knob. The
 [operator ruling on #39](https://github.com/2AMLogic/gf180-toaster/issues/39#issuecomment-8068569169)
-keeps the 240 s maximum; reaching the darkest usable shade on the cold
-reference load at that setting (D-007) is a pre-ratification gate. The published peer maxima are 600 s and 1,200 s.
+keeps the 240 s maximum. Reaching the darkest usable shade on the cold
+reference load at that setting (D-007) is a pre-ratification gate. The
+published peer maxima are 600 s and 1,200 s.
 
 For row 3, at fixed count the PT8A2514A oscillator band of 7808–8576 Hz
 relative to 8192 Hz converts to −4.48 % to +4.92 % elapsed time using
 `8192/f − 1`. The data apply at 5 V with 47 kΩ / 3.3 nF and 0–85 °C.
-Our proposed ±5 % base-time guarantee applies across 4.5–5.5 V and
-−10 °C to +85 °C.
+Row 3 is chip-only elapsed-time accuracy at the correctly latched setting,
+with compensation disabled, across 4.5–5.5 V and −10 °C to +85 °C.
+Row 2 separately budgets the external resistance, readout and decode.
+For example, latching 220 s at the nominal 240 s setting fails row 2 even
+if the chip times 220 s exactly. At the correct 240 s setting, the row 3
+target accepts 228–252 s before compensation.
 
 ### Resistance to level
 
@@ -197,10 +202,9 @@ arithmetic was corrected, and to 2.77 % when the film's quadratic
 coefficient and the −10 °C end were added (below). Each rise comes out of
 the supply allowance (0.87 % to 0.73 %), so the total stays 5.0 %. The
 supply item is an unmeasured allocation, so this is a tighter target for the
-sweep to confirm, not new evidence. It is met the way D-004 meets the
-watchdog's: the oscillator, comparator and counter run from a local rail
-regulated from the bandgap core, with its setpoint below the 4.5 V
-operating minimum minus the regulator's dropout. The 0.73 % is then
+sweep to confirm, not new evidence. The main oscillator, comparator and
+counter run from a local rail regulated from the main bandgap core, with
+its setpoint below the 4.5 V operating minimum minus regulator dropout. The 0.73 % is then
 the line-regulation residual over 4.5–5.5 V. It is not scaled from the
 sibling gf180-rcosc, which measured −2.07 % / +1.17 % for ±10 % of an
 unregulated rail ([budget](https://github.com/2AMLogic/gf180-rcosc/blob/fbee4fc3/README.md#L92-L95)),

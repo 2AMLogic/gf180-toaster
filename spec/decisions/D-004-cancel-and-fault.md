@@ -96,46 +96,33 @@ Safety invariants, one per pre-ratification gap:
   Recovery and a later open cannot undo maximum cut in that run. A sensor
   event after release cannot reassert hold. Re-evaluate at the next valid
   start (D-002).
-- **Reference loss (row 9):** the watchdog's bias and regulated local rail
-  come from the same bandgap core as the main clock, so the oscillator is
-  independent of the main counter and clock but **not** of that core. The core
-  is declared a common-cause element and handled by release, not by a
-  second reference. A power-good monitor on the core output and the
-  regulated local rail commands the driver off through the independent
-  release path (the same path as cancel, which works with both oscillators
-  stopped and is unclocked, see "Time bases for the release path") whenever either leaves its window.
-  The monitor's own reference is **not** the bandgap: it compares the core
-  output and the local rail against fixed fractions of VDD from a
-  resistor-ratio divider, so the bandgap cannot be both the thing watched and
-  the yardstick. Its trip levels are therefore ratiometric to VDD and are
-  swept against the 4.5–5.5 V range and down to the 2.65 V floor in
-  verification. Each side of the monitor window has its own ceiling and
-  action. **Outside the window** (core output or local rail beyond a
-  power-good level): the driver is commanded off through the release path and
-  zero coil current is reached within the row 6 cancel bound plus the D-003
-  decay time; the hold stays released until a fresh re-arm. **Inside the
-  window**: no release and no power-good event exists. Drift of the core there
-  moves the watchdog and main clock together and is not detected, so the
-  ceiling carries the full row 3 / D-004 timing error, not an independent one.
-  Row 9's ceiling is a bound on counter and clock failure, not on bandgap
-  drift. A reference failure that leaves the window therefore releases the
-  coil instead of holding it with no ceiling. Verification: cocotb injects a
-  power-good loss at every point of a run (before start, early, past the
-  earliest watchdog trip) and passes only if the driver is off within the
-  bound above and stays off. ngspice drifts the core to each monitor window
-  edge over corners, with the monitor's trip levels swept. Pass criterion
-  outside the window: release within the bound above. Pass criterion at the
-  window edge, inside it: the clock error there is no more than the 5 %
-  watchdog budget, so earliest inhibit and latest release stay inside the
-  table below. If the edge error is larger, the window is narrowed by a
-  decision-record update.
+- **Reference loss (row 9).** Power the watchdog directly from VDD with its own
+  bandgap reference, startup circuit, bias and local regulator. Its ramp
+  thresholds, charging current, counter supply and inhibit path must
+  keep working if the main bandgap output or main local
+  rail drifts, collapses or fails to start. Both domains share the package
+  supply and ground and must qualify at the same die temperature and
+  process corner. Use absolute reference voltages throughout the watchdog
+  timing path over 5.5 V down to each die's falling BOR.
+
+  Use the watchdog reference to monitor the main core output and main
+  local rail against thresholds in volts. Loss of power-good sets the
+  unclocked release latch even with both clocks stopped. Keep DRV off
+  until both domains are ready and the watchdog is armed. Loss of either
+  domain’s ready signal during hold must deassert the driver enable even
+  if its local rail collapses. For a monitored voltage crossing its trip
+  during hold, apply the row 6 bound from the crossing to winding current
+  ≤ 0.10 mA, including detection, turn-off and decay. Latch off until a
+  fresh start. Within the monitor window the watchdog enforces the same
+  original-start deadline even if the main clock runs slow. The width of
+  that window therefore does not set the maximum hold time.
 - **Max-time limit (row 9):** any hold ends by 1.25 × the maximum settable
   time — 300 s at the target range, per the [operator ruling on #39](https://github.com/2AMLogic/gf180-toaster/issues/39#issuecomment-8068569169) — regardless of timing-core state,
   including a stalled clock or corrupted count. Arm a separate relaxation
   oscillator, counter and latched driver inhibit at the start of hold. Use
-  a separate bias, timing capacitor and factory trim referenced to tester
-  time. RSET, the main clock, counter writes and NTC events cannot reload
-  or gate the watchdog. The comparison part ships an analogous
+  its own timing capacitor and factory trim referenced to tester time.
+  RSET, the main clock, counter writes and NTC events cannot reload or
+  gate the watchdog. The comparison part ships an analogous
   monitor ("Relay output disable without external oscillator").
 - **Supply loss (row 10):** hold released when BOR asserts. D-005 requires
   2.65–2.75 V falling, 2.85–2.95 V rising and ≥ 150 mV hysteresis per die,
@@ -200,9 +187,10 @@ down to the 2.65 V design floor, a 2:1 span. The sibling gf180-rcosc
 measured −2.07 % / +1.17 % for ±10 % of VDD, about 3.2 % per 20 % of
 rail ([budget](https://github.com/2AMLogic/gf180-rcosc/blob/fbee4fc3/README.md#L92-L95)).
 An unregulated oscillator would exceed 1.03 % several-fold over this
-span, so the oscillator and counter run from a local rail regulated from
-the bandgap core, with its setpoint below 2.65 V minus the regulator's
-dropout so it stays in regulation to the floor. The 1.03 % is the line
+span. Power the watchdog oscillator and counter from its own regulator and
+absolute reference described above. Set the local rail below 2.65 V minus
+worst-case dropout, and qualify reference startup and line regulation to
+that floor with the main reference disabled. The 1.03 % is the line
 regulation residual and an unmeasured allocation. The ngspice sweep to
 2.65 V verifies it, together with the logic at that supply.
 
@@ -255,10 +243,27 @@ open, short and hot over-range during and after a shortened run, including
 a high-side event after the maximum-cut deadline and a later open.
 Exercise lever bounce around both dwell times and cancel with a stalled
 main clock. Combine the worst logic delay with the D-003 ngspice
-winding-current waveform. Corrupt
-and stall the main counter at both ends of the watchdog window. In ngspice
-sweep the independent oscillator with fixed per-die trim over MOS, resistor
-and MIM corners, temperature and mismatch. Use each sample’s measured
+winding-current waveform. Corrupt and stall the main counter at both ends
+of the watchdog window.
+
+**Common-reference regression.** With the watchdog trim frozen, force the
+main core output and main local rail separately and together. Include a
+slow drift that lengthens the main period by 10 %, a stopped main clock,
+and collapse before start and during hold. Sweep both sides of each
+power-good trip. With power-good valid and the main terminal count
+suppressed, a target run must inhibit at 266–294 s and winding current
+must reach ≤ 0.10 mA by 294.10 s. Measure elapsed simulator time from
+the original start. If that 10 % period increase reaches the watchdog,
+release can take 280 × 1.10 + 0.10 = 308.10 s, beyond the 300 s ceiling.
+Test a power-good trip just before watchdog expiry and check the latch. The
+earlier release path wins. Observe the watchdog oscillator and counter
+independently in ngspice so an early monitor trip cannot conceal coupling.
+Replay the measured periods and trip events in cocotb. Run at 4.5 and
+5.5 V and through the degraded band, with the main domain powered down
+as an additional isolation check.
+
+In ngspice sweep the independent oscillator with fixed per-die trim over
+MOS, resistor and MIM corners, temperature and mismatch. Use each sample’s measured
 falling trip from the D-005 sweep. Exercise VDD sags, dwells just above
 that trip and recovery without crossing it, then check earliest inhibit
 and latest coil release. Include the 2.65 V design floor when qualifying

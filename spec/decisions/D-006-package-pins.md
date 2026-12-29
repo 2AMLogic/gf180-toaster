@@ -75,8 +75,9 @@ convenience, not by the incumbent's example.
 Hold out all three row 13 budgets pending a bottom-up floorplan estimate:
 ≤ 0.25 mm² target, ≤ 0.50 mm² fallback and ≤ 0.10 mm² stretch. They are
 planning figures for the 8-pin cost class. The estimate must account for
-two oscillators with MIM capacitors and two eFuse code fields (D-001,
-D-004), 22-bit and 19-bit counters, one shared 10-bit ratiometric converter
+the main and watchdog oscillators, their separate absolute references and local
+regulators, MIM capacitors and two eFuse code fields (D-001, D-004),
+22-bit and 19-bit counters, one shared 10-bit ratiometric converter
 for RSET and NTC (D-001, D-002), the NTC window comparator, a 6 V low-side
 driver sized for ≥ 50 mA (D-003), the POR/BOR supervisor (D-005), routing
 and whitespace.

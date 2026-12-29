@@ -54,30 +54,34 @@ Qualify direct drive with a series R–L coil and a passive freewheel diode
 across it. Use the maximum differential inductance and minimum winding
 resistance over current, armature position and temperature. The common
 test envelope is `Lmax/Rmin ≤ 1 ms` with initial current up to the rated
-30 mA or 50 mA for the fallback or target profile, respectively. For example, 100 Ω and 80 mH
-at a 5 V coil supply give at most 50 mA and a 0.8 ms time constant.
-At each supply and temperature require
-`Vcoil + Vf(max at initial current) + wiring overshoot ≤ 6.0 V` at DRV,
-and compliance with the selected pad and transistor operating limits.
-A board sharing the 5.5 V rail has at most 0.5 V for diode drop and
-overshoot together. A 1N4148-class diode (Vf up to 1.0 V at current) cannot
-meet that sum: 5.5 V + 1.0 V = 6.5 V at DRV. The board clamp is therefore a
-Schottky or peak-capping part with a guaranteed maximum drop of 0.35 V at
-the profile's initial current over temperature, including −10 °C. Reserve
-0.15 V for wiring overshoot. With a 1N4148-class clamp rated at no more than
-1.0 V under those same conditions, use a coil supply bounded by
-`Vcoil ≤ min(VDD, 4.85 V)` to retain the same overshoot allowance. In
-either option the coil supply must stay at or below VDD at the same
-instant, including during supply loss.
+30 mA or 50 mA for the fallback or target profile, respectively. With
+the low-drop clamp, a 100 Ω, 80 mH coil at 5 V draws at most 50 mA and
+has a 0.8 ms time constant.
+Use the following worst-case coil rails, including supply tolerance and
+ripple. In both profiles `Vcoil ≤ min(VDD, coil rail cap)` at every
+instant, including supply loss. The forward-drop budget is an acceptance
+limit for the board clamp at the profile's full initial current and over
+−10 to +85 °C. Both profiles need a component guarantee or a qualification
+bounding lot variation and measurement uncertainty across that range. The
+50 mA qualification must include the cold endpoint at −10 °C.
 
-At VDD = 4.5 V the Schottky and silicon cases peak at 5.00 V and
-5.65 V at DRV (0.50 V and 1.15 V above VDD). At VDD = 5.5 V they both
-peak at 6.00 V (0.50 V above VDD), with the silicon case using a coil rail
-no higher than 4.85 V. Between those endpoints the maximum silicon-clamp
-excursion is `min(VDD, 4.85 V) + 1.15 V − VDD`. DRV pad protection must
-return to GND and keep current into VDD below the row 11 leakage budget
-over that envelope. Measure current into VDD during release because coil
-energy entering the rail could corrupt the BOR and standby results.
+| Clamp profile | Maximum forward drop | Coil rail cap | Peak DRV at VDD = 4.5 V | Peak DRV at VDD = 5.5 V |
+|---|---:|---:|---:|---:|
+| Low-drop | 0.50 V | 5.20 V | 5.15 V | 5.85 V |
+| Silicon | 1.00 V | 4.70 V | 5.65 V | 5.85 V |
+
+Each peak is the bounded coil rail plus the worst clamp drop and up to
+0.15 V of wiring overshoot. At the top of either rail this gives 5.85 V.
+Allow up to 0.10 V for peak-voltage measurement uncertainty. The upper
+bound is then 5.95 V, with 0.05 V still free below the 6.0 V board
+ceiling. Lower pad or transistor operating limits take precedence.
+A coil tied to 5.5 V with a 0.35 V diode drop and 0.15 V overshoot would
+reach 6.00 V before uncertainty and fails this interface.
+
+At 4.5 V the two peak excursions above VDD are 0.65 and 1.15 V. At 5.5 V
+both are 0.35 V above VDD. Check DRV pad protection and current into VDD
+throughout that envelope. The protection must return to GND and keep
+backfeed below the row 11 leakage budget during release.
 
 The 6.0 V figure is a board-interface ceiling derived from the DRM's DC
 operating limit. Check the selected pad and device limits in addition to
@@ -112,12 +116,9 @@ D-004 budget before specifying that load.
 
 ## Consistency with other groups
 
-- Row 1 (D-005): a 5 V ± 10 % rail tops at 5.5 V; the binding case for the
-  device rating is the release transient — coil supply plus clamp Vf, not
-  the rail alone — so the transient is measured in the corner grid against
-  the selected device's absolute maximum (Verification below), with the
-  board clamp escalated (lower-Vf or peak-capping clamp) or the coil supply
-  moved off the rail top if the margin comes out negative.
+- Row 1 (D-005) allows 5.5 V at the IC. At that supply, direct coil drive
+  needs a lower coil rail for either clamp profile. Include that board
+  requirement when comparing cost and checking delivered winding current.
 - Row 12 (D-006): one pin for the driver.
 - Row 6 (D-004): the 50 ms cancel bound is measured to zero coil current,
   so it includes the driver's turn-off, not just the gate command.
@@ -148,11 +149,15 @@ Driver characterization in ngspice across the `klt sim` corner grid: sink
 current vs. VOL, gate-drive level, temperature. Release-transient check:
 record peak V(DRV) and winding current with coil, diode, wiring
 parasitics and off leakage modelled. Sweep load corners including the
-largest time constant and maximum initial current. At 4.5 V test the
-0.50 V and 1.15 V above-VDD excursions. At 5.5 V test a 0.50 V
-excursion for each clamp option. Sweep the silicon-clamp rail limit
-through the 4.85 V crossover as well. Include wiring overshoot at each
-point and require DRV ≤ 6.0 V with current entering VDD through DRV below
-the row 11 leakage budget at every corner. Check the voltage limits
-and time to operational zero at each corner. Layout: device rating and pin map in DRC/LVS,
-electromigration check on the DRV pad stack via `klt`.
+largest time constant and maximum initial current. At −10 °C include
+50 mA with each worst-case forward drop. Sweep VDD through 4.5 V, both
+coil-rail cap crossovers and 5.5 V, then model turn-off during supply
+loss. At every corner check the instantaneous coil-rail bound, modelled
+peak ≤ 5.85 V, current into VDD and time to operational zero. On the
+board capture the DRV peak including wiring overshoot. Record probe
+bandwidth, loading and the peak-voltage uncertainty. Require measured
+peak plus uncertainty ≤ 5.95 V, uncertainty ≤ 0.10 V, and compliance
+with the chosen pad and device limits. Include the 6.00 V case above
+as a failing control even if a raw peak reading is at the 6.0 V ceiling.
+Check the pin map by LVS and the DRV pad stack by DRC and electromigration
+analysis via `klt`.
