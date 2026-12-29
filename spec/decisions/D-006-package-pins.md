@@ -79,8 +79,9 @@ the main and watchdog oscillators, their separate absolute references and local
 regulators, MIM capacitors and two eFuse code fields (D-001, D-004),
 22-bit and 19-bit counters, one shared 10-bit ratiometric converter
 for RSET and NTC (D-001, D-002), the NTC window comparator, a 6 V low-side
-driver sized for ≥ 50 mA (D-003), the POR/BOR supervisor (D-005), routing
-and whitespace.
+driver sized for ≥ 50 mA (D-003), the POR/BOR supervisor (D-005), the
+always-on lever dwell filter and asynchronous release latch (D-004),
+routing and whitespace.
 
 "Core" is the bounding rectangle of all placed logic, analog blocks, eFuse
 macros, driver devices and fill inside the pad ring, as reported by the

@@ -187,5 +187,7 @@ that rules out 600 s under a revised range and watchdog design.
 
 ## Verification
 
-Not a testable parameter row — this record is the market-review input. The
-rows it grounds are verified by their own rows' methods.
+Link the append-only appliance-bench record here when it is available.
+The cold-start procedure above defines the duration, readings and grading
+required for the row 2 gate. Circuit evidence follows the verification
+method for each row.
