@@ -30,12 +30,20 @@ assumed), stretch 3.0–5.5 V single rail. The board must keep voltage at
 pin 8 inside the selected operating range during hold, including load steps
 and rail drop.
 
+Row 11 budgets idle drain during the lever-up interval. The running state
+powers the main clock, watchdog and their references and has no current
+allocation in issue #1. Characterize running pin IDD separately across
+the operating rail and temperature, recording the timer state, DRV load
+and external coil and divider branch currents. Only the lever-up reading
+is graded against row 11.
+
 Row 11 keeps the ≤ 100 µA target, ≤ 250 µA fallback and ≤ 20 µA stretch.
 All three apply to steady current entering the IC's VDD pin with the lever
 up. Budget for the POR/BOR supervisor, lever monitor, retention and all
-leakage. Gate both oscillators, the RSET excitation, trim sensing and NTC
-readout in standby. The comparison part publishes ≤ 500 µA running under
-an unloaded-output condition. It provides no equivalent lever-up figure.
+leakage. Gate both timing domains, including the dedicated watchdog
+reference and regulator, the RSET excitation, trim sensing and NTC
+readout in standby. Qualify both timing domains before energizing DRV.
+The PT8A2514A publishes ≤ 500 µA running with unloaded outputs. It provides no equivalent lever-up figure.
 
 Insert an ammeter only in the branch feeding pin 8. Tie GND to the return,
 leave LEVER_N open on its internal pull-up, leave NC open, run the test
