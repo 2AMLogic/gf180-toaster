@@ -28,46 +28,65 @@ invariants of the part and carry a single required value each.
 
 Choose option 2. LEVER_N (pin 5) has an internal pull-up. A stable low
 for 10 ms plus a valid RSET decode qualifies a start. A return to high
-cancels. Use a Schmitt input and an independent release path that operates
-with the main oscillator stopped. At target, qualify high after 5 ms
-continuously above VIH. A shorter pulse can bounce and restarts the filter.
-Budget another 5 ms for threshold, filter tolerance, synchronization and
-driver turn-off. Measure the full 50 ms from the leading VIH crossing
-of the qualifying high, including the qualification interval.
+cancels. Use a Schmitt input and a resettable continuous-time high-dwell
+filter in the always-on lever monitor, such as a capacitor ramp with a
+comparator and an active reset on low. Power this path and the final
+driver inhibit from the VDD-fed supervisor domain (D-005). Neither the
+main nor watchdog oscillator, reference, local rail or counter may be
+needed to qualify high or set the inhibit. There is one cancel path for
+normal operation, a slow or stopped main clock, a stopped watchdog clock,
+both clocks stopped, and standby with both clocks gated.
 
-| Profile | From LEVER_N crossing to switch off, including debounce | From switch off to winding current ≤ 0.10 mA | Total |
-|---|---:|---:|---:|
-| Target | ≤ 10 ms | ≤ 40 ms | ≤ 50 ms |
-| Fallback | ≤ 10 ms | ≤ 90 ms | ≤ 100 ms |
-| Stretch | ≤ 2 ms (1 ms high qualification) | ≤ 8 ms | ≤ 10 ms |
+Start a fresh dwell at the Schmitt rising trip (VIH). A recognized
+Schmitt low before qualification resets the dwell so successive short
+highs cannot accumulate. For target and fallback, reject high pulses
+shorter than 5 ms and guarantee qualification by 8 ms of continuous
+Schmitt high. The stretch uses 1–1.5 ms. A pulse in the tolerance window
+may qualify and release or reset the filter. The upper bound includes
+input and filter delay across corners. After qualification, the filter
+sets the release latch asynchronously. Measure time from the leading
+rising trip of the qualifying high, including debounce and switch-off.
 
-D-003 defines the coil, clamp and measurement. Once released, the hold
-latches off. Re-arm on a qualified high followed by a new qualified low,
-so bounce or a lever held down after timeout cannot restart the timer.
-BOR overrides the filter and immediately commands the driver off.
+| Profile | Rising trip to qualified high | Qualification to switch off | Rising trip to switch off | Switch off to winding current ≤ 0.10 mA | Total |
+|---|---:|---:|---:|---:|---:|
+| Target | 5–8 ms | ≤ 2 ms | ≤ 10 ms | ≤ 40 ms | ≤ 50 ms |
+| Fallback | 5–8 ms | ≤ 2 ms | ≤ 10 ms | ≤ 90 ms | ≤ 100 ms |
+| Stretch | 1–1.5 ms | ≤ 0.5 ms | ≤ 2 ms | ≤ 8 ms | ≤ 10 ms |
 
-Time bases for the release path. The 5 ms qualification and the 10 ms
-switch-off bound are timed by the main clock while it runs. No timer survives
-both oscillators stopping, so the degraded release names none: with the main
-oscillator and the watchdog both stopped, the first VIH crossing of the
-Schmitt input sets an unclocked, level-sensitive release latch that turns the
-driver off directly, with no qualification interval. Bounce can therefore
-only release, never hold, and the latch stays set until the fresh re-arm
-above. The 10 ms bound in the table then reduces to Schmitt, latch and
-driver delay (verified in ngspice at 4.5 V and −10 °C, and across the
-degraded supply band). The same unqualified path serves the lever-up
-standby entry (D-005), where both oscillators are gated off by design.
+D-003 defines the coil, clamp and measurement. These elapsed-time limits
+apply while power-good is valid, over the operating rail and the degraded
+band down to falling BOR (qualify the path at the 2.65 V design floor),
+over −10 to +85 °C and across process and mismatch. For example, a 512 Hz
+main clock would take about 80 ms to count the nominal 8192 Hz clock's
+5 ms dwell. The independent filter must still command switch-off within
+10 ms at target or fallback, even with the watchdog running normally.
+
+The release latch has set priority over every start or hold command and
+directly inhibits the driver without either clock. A qualified high that
+sets it may also supply the high phase of re-arm. Clearing the inhibit
+requires a subsequent new low qualified for 10 ms of elapsed time, valid
+RSET and trim, both domains ready and the watchdog armed. Qualify the
+low dwell in the lever monitor too, resetting it on a recognized high.
+A sub-qualification bounce, clock recovery or a stale hold command cannot
+clear the latch. Discard any old start request on release. In standby a
+new low can wake the gated domains while the inhibit stays set. Only the
+freshly qualified low can authorize a start when all domains are ready.
+BOR, invalid lever monitor supply or loss of either timing domain's ready
+signal during hold bypasses the filter, commands the driver off directly
+and invalidates any partial re-arm. After recovery the high and subsequent
+low must qualify anew. Include readiness of the always-on lever monitor
+in the driver enable conditions.
 
 For the D-006 fallback strap, power up with the lever released and TEST
 connected to LEVER_N. Verify normal-mode entry, driver off and a qualified
 lever high after POR. Press the lever with a valid RSET and verify that
 the winding energizes. Stop the main clock during hold and open the lever
 contact. Let the connected pulls, leakage and capacitance determine the
-voltage rise. Require a rising trip crossing followed by at least 5 ms
-continuously above the trip. Measure the time from contact opening to
-the crossing. Apply the fallback profile to the leading crossing of the
-qualifying high. The switch must turn off within 10 ms and the D-003
-winding current must fall to ≤ 0.10 mA within 100 ms of that crossing.
+voltage rise. Require a rising trip crossing followed by at least 8 ms
+continuously high for guaranteed qualification. Measure the time from
+contact opening to the crossing. Apply the fallback profile to the leading
+crossing of the qualifying high. The switch must turn off within 10 ms and
+the D-003 winding current must fall to ≤ 0.10 mA within 100 ms of that crossing.
 Verify that the hold stays released with the lever up and the controller
 stays in normal mode.
 
@@ -81,8 +100,9 @@ Safety invariants, one per pre-ratification gap:
   rule, so the chip never has to tell them apart. Example: hold LEVER_N
   low, cycle VDD 5 V → 0 V → 5 V; DRV stays off after calibration reloads
   and the 10 ms low qualifies, and energizes only after the lever is
-  released for 5 ms and pressed again (low for 10 ms with valid RSET). An
-  open NTC starts at the selected time. A shorted NTC starts at maximum
+  released for at least 8 ms at target or fallback and pressed again (low
+  for 10 ms and valid RSET). An open NTC starts at the selected time.
+  A shorted NTC starts at maximum
   cut, the same as hot over-range (D-002). The comparison part also keeps
   its output off at power-on: "Power on reset
   circuit ... will reset all the logic circuit and the timer; it will clear
@@ -140,8 +160,8 @@ Safety invariants, one per pre-ratification gap:
 
 ### Watchdog trip window
 
-Use a 1024 Hz nominal watchdog clock and a 19-bit counter. The target
-and fallback trip at 286,720 ticks and the stretch at 358,400 ticks.
+Use a 1024 Hz nominal watchdog clock and a 19-bit counter. The compare
+counts below are elapsed watchdog ticks from hold assertion.
 The ±5 % elapsed-time allowance from hold assertion to watchdog inhibit
 includes 1 % for period error after trim at 5 V and 25 °C, 3.8 % for the combined
 change across voltage and temperature with that code, and 0.2 % for
@@ -153,11 +173,11 @@ winding current. The following limits apply at −10 to +85 °C and from
 5.5 V down to the actual falling BOR threshold on each die. Qualify the
 watchdog and its inhibit path to the 2.65 V design floor from D-005.
 
-| Range and ceiling | Longest normal time at +5 % (+10 % fallback accuracy) | Nominal trip | Earliest–latest inhibit | Latest physical release |
-|---|---:|---:|---:|---:|
-| Target, 240 s maximum, 300 s ceiling | 252 s (264 s) | 280 s | 266–294 s | 294.10 s |
-| Fallback, 180 s maximum, fixed 300 s ceiling | 189 s (198 s) | 280 s | 266–294 s | 294.10 s |
-| Stretch, 300 s maximum, 375 s ceiling | 315 s (330 s) | 350 s | 332.5–367.5 s | 367.60 s |
+| Range and ceiling | Longest normal time at +5 % (+10 % fallback accuracy) | Compare count (ticks) | Nominal trip | Earliest–latest inhibit | Latest physical release |
+|---|---:|---:|---:|---:|---:|
+| Target, 240 s maximum, 300 s ceiling | 252 s (264 s) | 286,720 | 280 s | 266–294 s | 294.10 s |
+| Fallback, 180 s maximum, fixed 300 s ceiling | 189 s (198 s) | 286,720 | 280 s | 266–294 s | 294.10 s |
+| Stretch, 300 s maximum, 375 s ceiling | 315 s (330 s) | 358,400 | 350 s | 332.5–367.5 s | 367.60 s |
 
 Thus an uncompensated slow run finishes before the earliest watchdog
 trip. Select the 375 s ceiling together with the 300 s stretch range.
@@ -241,10 +261,42 @@ BOR dip and a full supply loss with the lever held down throughout (row
 after the re-arm),
 open, short and hot over-range during and after a shortened run, including
 a high-side event after the maximum-cut deadline and a later open.
-Exercise lever bounce around both dwell times and cancel with a stalled
-main clock. Combine the worst logic delay with the D-003 ngspice
-winding-current waveform. Corrupt and stall the main counter at both ends
-of the watchdog window.
+Exercise lever bounce around the high and low qualification limits.
+Corrupt and stall the main counter at both ends of the watchdog window.
+
+**Cancel independence regression (row 6).** Start a valid hold and keep
+power-good asserted and the main terminal count suppressed. Lift LEVER_N
+well before the watchdog deadline with (1) both clocks nominal,
+(2) main clock at 512 Hz and watchdog nominal, (3) main clock stopped and
+watchdog nominal, (4) watchdog stopped and main clock nominal, and (5) both
+clocks stopped. Keep the other release sources inactive during the cancel
+test so they cannot hide a missed deadline.
+
+In ngspice exercise these five cases and measure the Schmitt trip,
+qualification, switch-off and D-003 winding-current decay on the same
+corner, including reference and clamp tolerances, temperature and
+mismatch. Qualify the path at both operating supply extremes and down
+to the 2.65 V design floor. Require the same qualification window,
+switch-off by 10 ms (2 ms stretch) and winding current ≤ 0.10 mA by the
+row 6 profile limit in every case, measured from the leading rising trip.
+Inject repeated high pulses
+shorter than the minimum dwell, with recognized Schmitt lows between
+them, followed by a sustained high. A train of short pulses must not
+qualify, and the sustained high must meet the full elapsed-time profile.
+Exercise pulses inside the tolerance window and check that once qualified
+the release stays latched even if the input returns low. Run the fallback
+strap test above on its specified supply grid.
+
+In cocotb replay the measured lever qualification events in all five
+clock conditions and observe the asynchronous latch and driver command
+against simulator elapsed time. Combine the actual command delay with
+the D-003 switch-off and worst-case winding waveform to check the
+full profile from the leading rising trip. Restore the clocks and
+inject low bounces shorter than
+10 ms and stale start/hold commands. Verify the inhibit remains set until
+a new qualified low follows a qualified high and all the start conditions
+have been met. With both clocks gated in standby, verify that
+a high can qualify and a valid new press can wake the timing domains.
 
 **Common-reference regression.** With the watchdog trim frozen, force the
 main core output and main local rail separately and together. Include a

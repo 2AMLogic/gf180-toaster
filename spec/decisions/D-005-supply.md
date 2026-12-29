@@ -39,10 +39,13 @@ is graded against row 11.
 
 Row 11 keeps the ≤ 100 µA target, ≤ 250 µA fallback and ≤ 20 µA stretch.
 All three apply to steady current entering the IC's VDD pin with the lever
-up. Budget for the POR/BOR supervisor, lever monitor, retention and all
-leakage. Gate both timing domains, including the dedicated watchdog
+up. Budget for the always-on POR/BOR supervisor, lever monitor including
+the D-004 continuous-time dwell filter and release latch, retention and
+all leakage. Gate both timing domains, including the dedicated watchdog
 reference and regulator, the RSET excitation, trim sensing and NTC
-readout in standby. Qualify both timing domains before energizing DRV.
+readout in standby. The lever monitor and driver inhibit must operate
+independently of those gated domains down to the 2.65 V design floor.
+Include their readiness with both timing domains before energizing DRV.
 The PT8A2514A publishes ≤ 500 µA running with unloaded outputs. It provides no equivalent lever-up figure.
 
 Insert an ammeter only in the branch feeding pin 8. Tie GND to the return,

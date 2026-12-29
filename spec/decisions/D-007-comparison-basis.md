@@ -155,5 +155,14 @@ intervals up to 600 s and 1,200 s. Those intervals describe the timer ICs.
 
 ## Verification
 
-Not a testable parameter row — this record is the market-review input. The
-rows it grounds are verified by their own rows' methods.
+The row 2 appliance qualification is a pre-ratification gate under
+decision #39. Link its append-only bench record here when available,
+including the appliance and bread identification, per-run starting
+temperature, observed hold duration and both-face shade results for all
+12 settings, the agreed shade reference photos and the accuracy grade
+being qualified. Report whether the maximum setting reaches the agreed
+darkest usable shade by 223.44 s for the ±5 % grade or 211.68 s for the
+±10 % grade. For the maximum-setting qualification run, end the hold by
+the applicable time bound and grade both faces against the agreed
+reference. A longer hold cannot qualify that grade. The other rows'
+circuit evidence follows their own verification methods.
