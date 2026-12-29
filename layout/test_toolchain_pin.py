@@ -421,11 +421,9 @@ class ToolchainPinTest(unittest.TestCase):
 class SmokePreflightEntryTest(unittest.TestCase):
     """issue #40: the smoke's preflight through its real entry point.
 
-    ``layout/run_smoke.py`` runs as a subprocess in a scratch checkout (the
-    two runner modules, the real ``layout/toolchain.json`` and
-    ``sim/toolchain.json``) against the fake klt, so what is asserted is
-    what a user sees: the exit code, the stderr diagnostic, whether an
-    evidence bundle was created, and how many klt calls preceded generation.
+    The scratch checkout includes the layout runners, simulation harness,
+    and both committed pin files. Run ``layout/run_smoke.py`` against fake
+    klt and check its exit code, stderr, evidence directory, and klt calls.
     """
 
     def setUp(self) -> None:
@@ -437,10 +435,9 @@ class SmokePreflightEntryTest(unittest.TestCase):
         os.makedirs(layout)
         for name in ("run_smoke.py", "toolchain_pin.py", "toolchain.json"):
             shutil.copy2(LAYOUT_DIR / name, os.path.join(layout, name))
-        shutil.copy2(
-            os.path.join(ROOT, "sim", "toolchain.json"),
-            os.path.join(self.root, "sim", "toolchain.json"),
-        )
+        self.sim_pin = Path(self.root) / "sim" / "toolchain.json"
+        shutil.copy2(ROOT / "sim" / "toolchain.json", self.sim_pin)
+        shutil.copytree(ROOT / "sim" / "harness", self.sim_pin.parent / "harness")
         self.pin = _pin(LAYOUT_DIR / "toolchain.json")
         self.records = os.path.join(layout, "records")
         #: the argv that satisfies the real pin: its commands, sorted, in
@@ -491,6 +488,21 @@ class SmokePreflightEntryTest(unittest.TestCase):
             os.path.exists(self.records), "a failed preflight created evidence"
         )
         self.assertEqual(_calls(fake), [self.require_argv])
+
+    def test_duplicate_pdk_version_stops_before_generation(self) -> None:
+        version = json.dumps(_pin(self.sim_pin)["pdk_version"])
+        self.sim_pin.write_text(
+            f'{{"pdk_version": {version}, "pdk_version": {version}}}',
+            encoding="utf-8",
+        )
+        fake = self._pinned_fake(tuple(self.pin["klt_required_commands"]))
+        proc = self._smoke(fake)
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("toolchain pin check failed", proc.stderr)
+        self.assertIn("sim/toolchain.json", proc.stderr)
+        self.assertIn("duplicate JSON object key 'pdk_version'", proc.stderr)
+        self.assertEqual(_calls(fake), [self.require_argv])
+        self.assertFalse(os.path.exists(self.records))
 
     def test_passing_preflight_makes_one_klt_call_before_generation(self) -> None:
         """Capabilities and identity come from one `klt version --require`.
@@ -545,6 +557,14 @@ class LoadPdkVersionTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             self._write_sim_pin(tmp, "{not json")
             with self.assertRaises(mod.ToolchainError):
+                mod.load_pdk_version(tmp)
+
+    def test_invalid_ngspice_floor_raises_with_valid_pdk_version(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            self._write_sim_pin(
+                tmp, {"pdk_version": "revision", "ngspice_min_major": 0}
+            )
+            with self.assertRaisesRegex(mod.ToolchainError, "ngspice_min_major"):
                 mod.load_pdk_version(tmp)
 
     def test_absent_file_raises(self) -> None:

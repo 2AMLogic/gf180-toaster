@@ -8,6 +8,27 @@ _None yet._
 
 ## Entries
 
+### 2026-12-21
+
+- **PR #52**: docs: write the roadmap
+
+### 2026-12-17
+
+- **PR #50**: Bump Repo Skills 0.27.8 -> 0.29.20
+
+### 2026-12-10
+
+- **PR #48**: fix(layout): validate simulation pins with the shared loader
+- **Issue #47** (closed): Use one simulation pin loader for layout, analog smoke, and CI
+- **Issue #45** (closed): Decide the evidence bar for ratifying the gf180-toaster target spec (PR #7)
+
+### 2026-12-07
+
+- **PR #43**: fix(ci): read toolchain pins through the runners' shared loaders
+- **PR #41**: refactor(layout): replace the klt help parser with klt version --require, pin 0.10.0
+- **Issue #42** (closed): Reuse smoke-runner pin loaders in CI provisioning
+- **Issue #40** (closed): Replace layout smoke's klt help parser with the upstream command check
+
 ### 2026-12-05
 
 - **PR #36**: Install Repo Skills 0.27.8
