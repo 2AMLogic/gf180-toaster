@@ -29,9 +29,9 @@ Every other group had to fit behind those 8 pins: the RSET interface
 ## Decision (kept, pin list added)
 
 Row 12 kept: ≤ 8 signal and supply pins. Fallback: 8 pins with TEST
-power-on-strapped to LEVER_N (one pad recovered). Stretch: 6 pins (TEST
-strap removed, NC pin dropped) — credible because the comparison family
-ships a 5-pin timer variant.
+externally strapped to LEVER_N before power-up. Pins 5 and 6 retain
+separate bonds and die pads. The stretch omits TEST and NC for a
+6-pin package. The comparison family ships a 5-pin timer variant.
 
 Pin list (source of truth for the bondpad map and LVS):
 
@@ -57,7 +57,8 @@ factory entry.
 With the fallback strap fitted and the lever open, the LEVER_N pull-up
 works against the TEST pull-down and leakage on the shared node. Require
 the settled voltage to exceed that sample's LEVER_N rising Schmitt trip by
-at least 150 mV for every corner. Compute the margin as
+at least 150 mV at every corner while power-good remains valid, including
+in the degraded band down to falling BOR. Compute the margin as
 `V(strap, lever open) − V(LEVER_N rising trip)`. The 150 mV is reserved
 for noise after the pull and leakage tolerances. The same samples must
 meet the fallback standby pin-current limit in D-005. For example, two
@@ -122,21 +123,25 @@ post-place-and-route area report.
 
 Check bondpad names, directions and count in LVS via `klt`. In ngspice
 (`klt sim`), sweep the pull-up and pull-down strengths, both pads' leakage,
-board and open-switch leakage, lever contact resistance, the 4.75–5.25 V
-fallback supply range, temperature (−10 °C to +85 °C), process and mismatch.
-Measure the settled lever-up voltage and the rising Schmitt trip on the
-same sample. Check the minimum 150 mV margin, a qualified low with the
-lever down, and pin IDD as in D-005. Capture the shared-node transitions
-and input events during power ramps and lever press, bounce and release.
-With the D-003 load connected, measure the winding current during the
-D-004 lift sequence on the same corners. Measure the factory-entry
-thresholds with TEST driven independently on the unstrapped board.
+board and open-switch leakage, shared-node capacitance, lever contact
+resistance, temperature (−10 °C to +85 °C), process and mismatch. Start in
+the 4.75–5.25 V fallback supply range and extend the strap margin and lift
+sweep through the sag band down to each sample's falling BOR. Measure the
+settled lever-up voltage and the rising Schmitt trip on the same sample
+with power-good valid. Check the minimum 150 mV margin and a qualified low
+with the lever down. Measure pin IDD on the same samples in the fallback
+operating range as in D-005. Capture the shared-node transitions and input
+events during power ramps and lever press, bounce and release. With the
+D-003 load connected, run D-004's strapped lift sequence and measure the
+crossing, switch-off and winding current on the same corners. Measure the
+factory-entry thresholds with TEST driven independently on the unstrapped
+board.
 
 Replay the corner input events in cocotb to check boot, test-entry
 qualification and driver commands. Boot with TEST open, grounded and
 strapped to LEVER_N. With the strap fitted, use the released-lever
-power-up, valid start and lift sequence in D-004. Check that TEST stays
-in input mode throughout and the controller stays in normal mode. With
-the strap removed, check that driving TEST high with LEVER_N high leaves
-the controller in normal mode, and that the qualified factory-entry
-sequence enters test mode.
+power-up, valid start and lift sequence in D-004, including the stalled
+main clock and supply sag. Check that TEST stays in input mode throughout
+and the controller stays in normal mode. With the strap removed, check
+that driving TEST high with LEVER_N high leaves the controller in normal
+mode, and that the qualified factory-entry sequence enters test mode.

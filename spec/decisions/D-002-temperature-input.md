@@ -99,7 +99,11 @@ provides the magnitude between the boundaries:
   edges during hold using the deadline rules above.
 - **Arithmetic.** Substituting `f = k/1024` into the law gives
   `u = clamp(5k − 1536, 0, 2048)`. The cut is exactly `u/4096` at target
-  and `u/8192` at fallback. Round down once, at the final tick count.
+  and `u/8192` at fallback. Each code step between the clamps changes the
+  target cut by 5/4096 (about 0.122 percentage points). Round down once
+  at the final tick count. Hold out the finer-resolution stretch until a
+  decision specifies a smaller maximum tap-to-deadline step and an
+  end-to-end error bound over the supported settings.
 - **Error budget.** The cut error is `R_max × Δf / (f_hi − f_lo)`, which is
   1.25 × Δf at target. The ±2 point limit therefore allows Δf = ±1.6
   percentage points of VDD at target (±3.2 at fallback). Across the healthy

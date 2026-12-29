@@ -81,14 +81,17 @@ For the D-006 fallback strap, power up with the lever released and TEST
 connected to LEVER_N. Verify normal-mode entry, driver off and a qualified
 lever high after POR. Press the lever with a valid RSET and verify that
 the winding energizes. Stop the main clock during hold and open the lever
-contact. Let the connected pulls, leakage and capacitance determine the
-voltage rise. Require a rising trip crossing followed by at least 8 ms
-continuously high for guaranteed qualification. Measure the time from
-contact opening to the crossing. Apply the fallback profile to the leading
-crossing of the qualifying high. The switch must turn off within 10 ms and
-the D-003 winding current must fall to ≤ 0.10 mA within 100 ms of that crossing.
-Verify that the hold stays released with the lever up and the controller
-stays in normal mode.
+contact. Repeat with a supply sag from a valid operating voltage, opening
+the contact during the fall and during dwells at 2.80 V and just above each
+sample's falling BOR. Use D-006's connected pulls and leakage, with shared
+node capacitance. When power-good stays valid, require a rising trip
+crossing and at least 8 ms continuously high. Record the time from contact
+opening to that crossing. Measure switch-off within 10 ms and D-003 winding
+current ≤ 0.10 mA within 100 ms from the leading crossing. Run a separate
+case where power-good drops before lever qualification and verify that the
+monitor commands an earlier latched release, using the applicable monitor
+trip to measure the release. Check that the hold cannot reassert on supply
+or clock recovery and that the controller stays in normal mode.
 
 Safety invariants, one per pre-ratification gap:
 
@@ -285,14 +288,17 @@ them, followed by a sustained high. A train of short pulses must not
 qualify, and the sustained high must meet the full elapsed-time profile.
 Exercise pulses inside the tolerance window and check that once qualified
 the release stays latched even if the input returns low. Run the fallback
-strap test above on its specified supply grid.
+strap test above on D-006's extended supply grid. Keep BOR and readiness
+monitoring active in the complete strapped release test, and qualify the
+lever path separately at the 2.65 V design floor.
 
 In cocotb replay the measured lever qualification events in all five
 clock conditions and observe the asynchronous latch and driver command
-against simulator elapsed time. Combine the actual command delay with
-the D-003 switch-off and worst-case winding waveform to check the
-full profile from the leading rising trip. Restore the clocks and
-inject low bounces shorter than
+against simulator elapsed time. Include the strapped sag traces with
+power-good held valid and with an earlier monitor trip. Combine the actual
+command delay with the D-003 switch-off and worst-case winding waveform to
+check the full profile from the leading rising trip. Restore the clocks
+and inject low bounces shorter than
 10 ms and stale start/hold commands. Verify the inhibit remains set until
 a new qualified low follows a qualified high and all the start conditions
 have been met. With both clocks gated in standby, verify that

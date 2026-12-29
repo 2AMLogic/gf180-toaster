@@ -49,6 +49,27 @@ class SpecificationLimits(unittest.TestCase):
                     self.assertEqual(peak, volts(published))
                     self.assertLessEqual(peak + Decimal("0.10"), Decimal("5.95"))
 
+    def test_terminal_drift_includes_both_temperature_coefficients(self):
+        profiles = table_rows(SPEC / "decisions/D-001-timing-core.md", "Temperature")
+        self.assertEqual([row[0] for row in profiles], ["85 °C", "−10 °C"])
+        for row, delta in zip(profiles, (Decimal("60"), Decimal("-35"))):
+            temperature, terminal_ratio, published_limit = row
+            with self.subTest(temperature=temperature):
+                terminal = 1 - Decimal("0.00792") * delta + Decimal("4.25e-5") * delta ** 2
+                self.assertEqual(terminal, Decimal(terminal_ratio))
+
+                tap = 1 - Decimal("870e-6") * delta
+                film_corners = [
+                    1 + coefficient * delta + Decimal("2.51e-6") * delta ** 2
+                    for coefficient in (Decimal("-1200e-6"), Decimal("-800e-6"))
+                ]
+                # The terminals account for at most 0.20% of R at trim.
+                worst_ratio_difference = max(abs(terminal - film) for film in film_corners)
+                worst_percent = worst_ratio_difference * Decimal("0.20") / tap
+                limit = Decimal(published_limit.removesuffix(" %"))
+                self.assertLessEqual(worst_percent, limit)
+                self.assertLessEqual(limit, Decimal("0.10"))
+
     def test_cancel_qualification_and_release_budgets(self):
         profiles = table_rows(SPEC / "decisions/D-004-cancel-and-fault.md", "Profile")
         self.assertEqual([row[0] for row in profiles], ["Target", "Fallback", "Stretch"])

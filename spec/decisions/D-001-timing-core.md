@@ -248,7 +248,7 @@ block's results.
 | Temperature item (hot end 60 K from the 25 °C trim; the −10 °C end spans −35 K) | Basis | Allowance |
 |---|---|---:|
 | Film and sloped bias, as a ratio R(T)/R25 over 1 + α(T−25), with TCR1 at its limits and TCR2 = +2.51e-6 /K². Hot: tap 0.9478, film 0.937036–0.961036, so −1.14 % to +1.40 %. Cold: tap 1.03045, film 1.031075–1.045075, so +0.06 % to +1.42 % | exact ratio, not a linear ppm/K × K product | 1.42 % |
-| High-poly terminal resistance | At 25 °C the two terminal resistances total ≤ 0.20 % of the full resistance. With the pinned terminal TC1 and the film corners this adds under 0.10 % to the ratio | 0.10 % |
+| High-poly terminal resistance | At 25 °C the two terminals total ≤ 0.20 % of the full resistance. Include both terminal temperature coefficients and both film corners | 0.10 % |
 | MIM TC1 | Stress the selected capacitor at 37.6 ppm/K. Its linear term contributes 0.226 % over 60 K (typical 18.8 ppm/K contributes 0.113 %) | 0.23 % |
 | Sloped-tap error: slope tolerance (the film curvature is itemized in row 1, not here) | allocation, unmeasured | 0.60 % |
 | Change in ramp swing and switching delay | allocation for their combined effect on period, unmeasured | 0.42 % |
@@ -263,16 +263,25 @@ slope tolerance alone. The sensitivity is 0.006 % of period error per
 ppm/K of α error at 60 K, so ±0.60 % corresponds to roughly ±100 ppm/K of
 slope error.
 
-The pinned high-poly model gives the terminal resistor a TC1 of
-−7920 ppm/K. At 85 °C its nominal resistance ratio is 0.5248, against
-0.937036–0.961036 for the film. At the 0.20 % terminal fraction limit,
-the worst extra ratio error is about 0.092 % after dividing by the sloped
-tap. The −10 °C endpoint contributes less than 0.05 %. Size the
-clock-bias and RSET reference resistors to meet that fraction at every
-calibration corner. Verify the full model with both terminals and fit
-`α` again against the combined film and terminal ratio. The section's
-0.10 % allowance also fits within both 12-level decoder margins.
-[Pinned high-poly model](https://github.com/google/globalfoundries-pdk-libs-gf180mcu_fd_pr/blob/9f992d5a9186d1f7820c58f039c484ad35b2edea/models/ngspice/sm141064.ngspice)
+The high-poly terminal model has TC1 = −7920 ppm/K and
+TC2 = +4.25e-5 /K² about 25 °C. Its resistance ratio `r_terminal` is
+`1 + TC1 × ΔT + TC2 × ΔT²`. With terminal fraction `p` at trim, the full
+resistor ratio is `r_film + p × (r_terminal − r_film)`. The terminal
+contribution to the period ratio is therefore
+`p × |r_terminal − r_film| / (1 + α × ΔT)`. At `p = 0.002`, taking the
+larger contribution across the two film TCR1 limits gives the following
+rounded-up bounds. [Pinned high-poly terminal model](https://github.com/google/globalfoundries-pdk-libs-gf180mcu_fd_pr/blob/9f992d5a9186d1f7820c58f039c484ad35b2edea/models/ngspice/sm141064.ngspice#L38856-L38862) (accessed 2026-12-29).
+
+| Temperature | Terminal resistance ratio | Worst terminal contribution to period |
+|---|---:|---:|
+| 85 °C | 0.6778 | 0.060 % |
+| −10 °C | 1.3292625 | 0.058 % |
+
+Both endpoints fit the 0.10 % allocation. Size the clock-bias and RSET
+reference resistors to meet the terminal fraction limit at every calibration
+corner. Verify the full model with both terminals and fit `α` again against
+the combined film and terminal ratio. The 0.10 % allowance also fits within
+both 12-level decoder margins.
 
 The 2.0 fF/µm² capacitor has no published TC1 maximum. A 2× stress factor
 on its 18.8 ppm/K typical value covers the ratio of the 1.0 fF/µm²
