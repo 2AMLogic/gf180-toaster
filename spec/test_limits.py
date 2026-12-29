@@ -1,12 +1,16 @@
 """Check the published target tables and budget arithmetic, in the units shown."""
 
 import re
+import sys
 import unittest
 from decimal import Decimal
 from pathlib import Path
 
 
 SPEC = Path(__file__).resolve().parent
+sys.path.insert(0, str(SPEC))
+
+from cold_start import hold_at_endpoint
 
 
 def table_rows(path, first_column):
@@ -65,6 +69,31 @@ class SpecificationLimits(unittest.TestCase):
                 total_limit = milliseconds(total)
                 self.assertLessEqual(switch_limit + milliseconds(winding), total_limit)
                 self.assertEqual(total_limit, milliseconds(re.search(r"\d+ ms", spec_limit).group()))
+
+    def test_cold_start_windows_end_at_the_shortest_hold_for_each_grade(self):
+        comparison = SPEC / "decisions/D-007-comparison-basis.md"
+        deadlines = table_rows(comparison, "Nominal maximum setting")
+        self.assertEqual([row[0] for row in deadlines], ["240 s", "180 s"])
+        accuracy_allowances = (Decimal("0.05"), Decimal("0.10"))
+        for maximum, target, fallback in deadlines:
+            nominal = Decimal(maximum.removesuffix(" s"))
+            for allowance, published in zip(accuracy_allowances, (target, fallback)):
+                with self.subTest(maximum=maximum, accuracy_allowance=allowance):
+                    shortest_hold = nominal * Decimal("0.98") * (1 - allowance)
+                    earliest, latest = map(Decimal, published.removesuffix(" s").split("–"))
+                    self.assertEqual(latest, shortest_hold)
+                    self.assertEqual(earliest, shortest_hold - Decimal("0.10"))
+
+    def test_cold_start_hold_and_uncertainty_must_fit_the_endpoint_window(self):
+        for endpoint in (Decimal("223.44"), Decimal("211.68")):
+            with self.subTest(endpoint=endpoint):
+                self.assertFalse(hold_at_endpoint(endpoint, Decimal("210.00"), Decimal("0.01")))
+                # The two ends of the uncertainty interval just touch the window.
+                midpoint = endpoint - Decimal("0.05")
+                self.assertTrue(hold_at_endpoint(endpoint, midpoint, Decimal("0.05")))
+                for offset in ("-0.01", "0.01"):
+                    measured = midpoint + Decimal(offset)
+                    self.assertFalse(hold_at_endpoint(endpoint, measured, Decimal("0.05")))
 
     def test_watchdog_release_and_normal_run_margins(self):
         decision = SPEC / "decisions/D-004-cancel-and-fault.md"

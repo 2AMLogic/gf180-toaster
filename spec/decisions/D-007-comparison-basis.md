@@ -103,25 +103,76 @@ Use two room-temperature slices of unfrozen plain white sandwich bread from
 one loaf, one slice per slot of a two-slot pop-up toaster. Each setting is
 a first-batch test. Let the toaster and sensor return to 25 ± 1 °C before
 each run. The D-002 reference divider puts the sensor at the cold end of the
-compensation curve. Record the slice thickness and compare both faces with
-agreed light-through-dark reference photos. Test all 12 settings and record
-the actual hold duration and the resulting shade. Check the darkest usable
-result by the combined lower bound for the 240 s setting. The cold sensor
-is not guaranteed zero shortening: D-002 allows the cut to be off by ±2
-percentage points, and row 3 allows ±5 % base-time error. The shortest
-permitted hold is therefore 240 × (1 − 0.02) × (1 − 0.05) = 223.44 s
-(211.68 s at fallback ±10 % accuracy). The earlier 228 s assumed zero cut
-on every die and is withdrawn. A load that needs more than 223.44 s to
-reach the darkest usable shade fails this qualification and feeds the
-range decision. At the 180 s fallback maximum the corresponding lower bound is 167.58 s
-with ±5 % base accuracy (158.76 s with ±10 %). The fallback covers only
-loads reaching the darkest usable shade by the applicable bound.
+compensation curve. Record all 12 settings, with the actual hold duration
+and shade on each of the four bread faces. The 11 settings below 240 s
+are recorded without a shade pass criterion.
+
+### Deadline by timing-accuracy grade
+
+Use the shortest permitted hold for the selected maximum. The D-002 cold
+cut can be as large as 2 percentage points and combines multiplicatively
+with the fastest base time in row 3. The deadline is the nominal maximum
+multiplied by 0.98 and by one minus the row 3 accuracy allowance. Each
+bench release window covers the final 0.10 s up to and including that
+deadline. The earlier 228 s figure assumed zero cut on every die and is
+withdrawn.
+
+| Nominal maximum setting | Row 3 target accuracy (±5 %) | Row 3 fallback accuracy (±10 %) |
+|---|---:|---:|
+| 240 s | 223.34–223.44 s | 211.58–211.68 s |
+| 180 s | 167.48–167.58 s | 158.66–158.76 s |
+
+The 180 s row applies only to qualification of the eight-setting fallback
+range. The 240 s range at ±10 % accuracy still requires D-004's watchdog
+margin for that accuracy grade.
+
+### Setting and measuring the qualification hold
+
+Keep the maximum setting selected. Start a bench timer when the carriage
+latches and have it actuate the appliance's normal cancel control.
+Measure the delay from the cancel command to carriage release in setup
+runs. Send the command that far ahead of the midpoint of the selected
+window. Measure the actual hold independently, using one calibrated
+optical trace to timestamp the carriage entering and leaving its latched
+position.
+
+Let T be the tabulated deadline, t the measured hold and U the absolute
+error bound on that duration. Include timebase error, timestamp resolution
+and the uncertainty in detecting both carriage transitions. Accept the
+timing only when the full interval [t − U, t + U] lies within [T − 0.10 s, T],
+including the boundaries. For example, a 210.00 s hold at the 240 s
+setting is too early for either grade, whatever the shade.
+See the [reference timing check](../cold_start.py).
+
+### Reference shade and pass criterion
+
+This specification proposes a CIE L* reference for this load. A face is
+darkest usable at a mean L* from 35 to 45 inclusive. Higher means grade
+lighter and lower means grade too dark. Treat the band as the project
+definition of the endpoint for this test.
+
+Use a calibrated 45°/0° colorimeter with an 8 mm aperture, D65 illuminant
+and 2° observer. Within five minutes of release, measure each face at the
+center of the crumb and halfway from that center to the crust in each of
+four directions (up, down, left and right). Grade each face by the
+arithmetic mean of its five readings.
+
 The operator selected 240 s, 12 settings and the 300 s watchdog ceiling.
-The cold two-slice run above must pass before ratification. Record all 12
-settings and grade the dark end at the maximum using the lower bound for
-its timing-accuracy grade. No appliance result has been recorded. If the
-reference load fails, revisit the range and watchdog together.
 [Operator ruling on #39](https://github.com/2AMLogic/gf180-toaster/issues/39#issuecomment-8068569169)
+
+Before ratification, each claimed grade requires its own cold two-slice run
+at the selected maximum. If the timing check fails, record the run and
+repeat from cold. To pass, all four face means from a run that meets the
+timing check must fall in the 35–45 band.
+
+In the append-only appliance-bench result, record the grade, deadline,
+toaster model, setting, bread and slice thickness, start temperatures and
+measured hold for each run. For each endpoint run include the carriage
+trace, timestamps, timing calibration, error budget U and timing verdict.
+Keep the colorimeter identification and calibration, raw readings and four
+face means with the run they came from.
+No appliance result has been recorded. If the reference load fails, revisit
+the range, D-001 setting map, D-004 watchdog and both target tables together.
 
 GearLab measured medium-shade cycles of 2.0–3.3 minutes (120–198 s) in
 its published comparison. Its method describes tests with plain white
@@ -130,6 +181,9 @@ medium shade. It supports the proposed range for that part of the scale.
 Cold-start results through the dark end of the reference load are still
 needed to ratify 240 s. The PT8A2514A and PT8A2515 datasheets give selectable
 intervals up to 600 s and 1,200 s. Those intervals describe the timer ICs.
+The #39 ruling keeps the 240 s maximum and makes the reference-load result
+a condition of ratification. These records establish no technical limit
+that rules out 600 s under a revised range and watchdog design.
 
 ## Sources
 
@@ -155,14 +209,7 @@ intervals up to 600 s and 1,200 s. Those intervals describe the timer ICs.
 
 ## Verification
 
-The row 2 appliance qualification is a pre-ratification gate under
-decision #39. Link its append-only bench record here when available,
-including the appliance and bread identification, per-run starting
-temperature, observed hold duration and both-face shade results for all
-12 settings, the agreed shade reference photos and the accuracy grade
-being qualified. Report whether the maximum setting reaches the agreed
-darkest usable shade by 223.44 s for the ±5 % grade or 211.68 s for the
-±10 % grade. For the maximum-setting qualification run, end the hold by
-the applicable time bound and grade both faces against the agreed
-reference. A longer hold cannot qualify that grade. The other rows'
-circuit evidence follows their own verification methods.
+Link the append-only appliance-bench record here when it is available.
+The cold-start procedure above defines the duration, readings and grading
+required for the row 2 gate. Circuit evidence follows the verification
+method for each row.
