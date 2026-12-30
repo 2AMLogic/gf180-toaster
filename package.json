@@ -5,7 +5,6 @@
   "scripts": {
     "check:ci": "make test-unit && make smoke",
     "check:all": "npm run check:ci",
-    "test": "make test-unit",
-    "lint": "echo 'No linter configured. Customize this script for your project.' && exit 0"
+    "test": "make test-unit"
   }
 }
