@@ -8,6 +8,11 @@ _None yet._
 
 ## Entries
 
+### 2026-12-30
+
+- **PR #62**: Remove the always-passing npm lint script
+- **Issue #58** (closed): Remove the always-passing placeholder lint script from package.json
+
 ### 2026-12-21
 
 - **PR #52**: docs: write the roadmap
