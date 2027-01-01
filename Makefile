@@ -39,6 +39,7 @@ help:
 # `unittest discover` stays rejected: it would import the cocotb test
 # module outside the cocotb runner (issue #9).
 UNIT_TESTS = \
+	spec/test_limits.py \
 	verification/smoke/test_check_unit_list.py \
 	verification/smoke/test_record_evidence.py \
 	layout/test_toolchain_pin.py \
